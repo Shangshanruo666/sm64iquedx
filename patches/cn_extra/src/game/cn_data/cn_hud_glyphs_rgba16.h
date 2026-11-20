@@ -1,13 +1,7 @@
-// Coloured CJK HUD cells, provided at runtime from the player's 神游 (iQue) rom.
+// Coloured CJK HUD cells, loaded at runtime from segment 2.
 //
-// This file used to hold a run-length-compressed copy of 124 16x16 RGBA16
-// cells (about 8000 runs parsed out of the decomp). The cells are read straight
-// out of segment 2 at startup instead, so there is nothing to compress and
-// nothing to ship -- cn_font_get_hud_glyph() copies the one cell it needs into
-// its fixed per-code slot.
-//
-// Where the anchor comes from
-// ---------------------------
+// Anchor
+// ------
 // main_hud_lut (vaddr 0x02008250) holds 58 ASCII entries (codes 0x00-0x39)
 // followed by the coloured CJK run, which starts at code 0x3A and marches
 // through segment 2 with a uniform 0x200 stride for 124 entries, starting at

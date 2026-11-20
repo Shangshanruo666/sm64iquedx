@@ -1,60 +1,15 @@
 #!/usr/bin/env python3
-"""Generate the single shared Android platform patch, patches/0008-android.patch.
+"""生成两个 Android 上游共用的 patches/0008-android.patch。
 
-Four upstreams share one main patch set, flat under patches/ -- the four-digit
-number in the file name is the apply order::
+0001 至 0007 由 scripts/gen_all_patches.sh 生成，按编号顺序应用。
+Android 目标跳过 Makefile 和 src/pc/pc_main.c 的共用补丁，由平台补丁给出三方合并终态。
+Android.mk 的 SRC_DIRS 加入 src/pc/iquedx，使 ndk-build 编译模块。
 
-    0001-build-and-config.patch   build switch (Makefile, configfile)
-    0002-rom-assets.patch         iQue rom detection / asset loading
-    0003-text-core.patch          encoding + glyph core, HUD and title text
-    0004-dialog.patch             dialog tables and rendering
-    0005-menus.patch              file select, star select, title intro
-    0006-asset-overlay.patch      iQue texture/geometry overlays
-    0007-djui-frontend.patch      optional (DJUI toggle), only with --frontend
-    0008-android.patch            platform delta, shared by android + android-cn
-    cn_extra/                     new files, copied verbatim
+lang/*.ini 的 Chinese 条目由 scripts/add_lang_strings.sh 按键插入。
+三方合并的输入为 PC 基线、Android 上游和本仓库的 src/ 终态。
 
-``lang/*.ini`` is not patched at all.  Every upstream has its own ini with
-different line numbers, and the Chinese fork already ships a
-``Chinese = ...`` entry, so a diff per upstream would only multiply.  The two
-needed strings are inserted at apply time by ``scripts/add_lang_strings.sh``
-(idempotent, key-based), which works on all four upstreams unchanged.
-
-Only two kinds of differences remain for the platform patch:
-
-1. Two files drifted away from the PC baseline, so 01-build / 02-rom have to be
-   applied with ``--exclude=...`` on Android.  The platform patch supplies their
-   correct final state instead (computed by three-way merge):
-
-       Makefile               PC build script (ndk-build never reads it)
-       src/pc/pc_main.c       Android uses SDL_main / TARGET_ANDROID branches
-
-2. ndk-build reads ``Android.mk``, not the PC Makefile.  The
-   ``SM64COOPDX_CN_TEXT`` macro therefore has to be injected into
-   ``LOCAL_CFLAGS`` or every ``#if defined(SM64COOPDX_CN_TEXT)`` block is
-   compiled out and the Chinese pack silently does nothing on Android.
-
-``src/pc/configfile.c`` is excluded on Android too, but it does NOT get a patch:
-the two Android forks insert their TOUCH_CONTROLS block at exactly the spot the
-PC patch also inserts code, so the only difference between the two per-fork
-patches used to be the surrounding context (``configSnapTouch`` vs
-``configElementSnap``).  Its six lines are inserted by
-``scripts/add_cn_config.sh`` instead -- one script, all upstreams.
-
-Three-way merge for the final state::
-
-    base   = PC baseline (upstream.txt / 8cd6e59)
-    ours   = the Android upstream file
-    theirs = this repo's src/ (the PC final state)
-
-Usage::
-
-    scripts/gen_platform_patches.py \
-        --pc-base    /path/to/pc-baseline-tree \
-        --android    /path/to/ManIsCat2-sm64coopdx \
-        --android-cn /path/to/sm64coopdx-Chinese-Android
-
-Run ``scripts/gen_all_patches.sh`` first so 0001~0007 are current.
+用法：
+    scripts/gen_platform_patches.py --pc-base <目录> --android <目录> --android-cn <目录>
 """
 
 import argparse
@@ -64,15 +19,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-FRONTEND = "src/pc/djui/djui_panel_misc.c"
+FRONTEND = "src/pc/djui/djui_panel_menu_options.c"
 # 0007-djui-frontend 里的全部文件；verify B 用它们证明「不应用也编译得过、文件没被动过」。
-FRONTEND_FILES = (
-    FRONTEND,
-    "src/pc/djui/djui_panel_confirm.c",
-    "src/pc/djui/djui_panel_confirm.h",
-)
+FRONTEND_FILES = (FRONTEND,)
 ANDROID_MK = "Android.mk"
-CONFIGFILE = "src/pc/configfile.c"
 EN_INI = "lang/English.ini"
 CN_INI = "lang/Chinese.ini"
 
@@ -96,36 +46,22 @@ ANDROID_PATCH = "0008-android.patch"
 # ever contains it, so the applier does not need to exclude it.  Keep this list
 # in sync with scripts/apply_patches.sh; the script asserts both ends.
 #
-# CONFIGFILE is excluded but is not covered by the patch -- its lines come from
-# scripts/add_cn_config.sh.  The other two are the patch's job.
 EXCLUDED = (
     "Makefile",
-    CONFIGFILE,
     "src/pc/pc_main.c",
 )
-PLATFORM_FILES = tuple(sorted((set(EXCLUDED) - {CONFIGFILE}) | {ANDROID_MK}))
+PLATFORM_FILES = tuple(sorted(set(EXCLUDED) | {ANDROID_MK}))
 LANG_FILES = (EN_INI, CN_INI)
 
-# 语言字符串与配置项都必须由脚本插进去，不能偷偷回到补丁里。
+# 语言字符串由脚本插入，不能偷偷回到补丁里。
 LANG_SCRIPT = "scripts/add_lang_strings.sh"
-CONFIG_SCRIPT = "scripts/add_cn_config.sh"
 LANG_EXPECT = {
-    "android": ((EN_INI, ("CHINESE_TEXT_PACK", "Chinese =")),),
+    "android": ((EN_INI, ("Chinese =",)),),
     "android-cn": (
-        (EN_INI, ("CHINESE_TEXT_PACK", "Chinese =")),
-        (CN_INI, ("CHINESE_TEXT_PACK",)),
+        (EN_INI, ("Chinese =",)),
+        (CN_INI, ("Chinese =",)),
     ),
 }
-
-MK_INSERT = """
-# iQue Deluxe: gates the bundled Simplified-Chinese text pack.
-# Pass CN_TEXT_PACK=false to ndk-build to build without it (same knob as the
-# PC Makefile). Without this macro every #if defined(SM64COOPDX_CN_TEXT)
-# block is compiled out and the text pack silently does nothing on Android.
-ifneq ($(CN_TEXT_PACK),false)
-  LOCAL_CFLAGS += -DSM64COOPDX_CN_TEXT=1
-endif
-"""
 
 CONFLICT = re.compile(
     r"^<<<<<<< [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n",
@@ -170,11 +106,8 @@ def resolve_conflicts(text: str, rel: str, count: int) -> str:
 
     def decide(m):
         ours, theirs = m.group(1), m.group(2)
-        if rel == CONFIGFILE:
-            ok = "#ifdef TOUCH_CONTROLS" in ours and '.name = "chinese_text"' in theirs
-            return ours + theirs if ok else None
         if rel == "src/pc/pc_main.c":
-            ok = "int SDL_main" in ours and "chinese_text_pack_init" in theirs
+            ok = "int SDL_main" in ours and "iquedx_session_init" in theirs
             return theirs + ours if ok else None
         return None
 
@@ -206,13 +139,15 @@ def diff_text(a: Path, b: Path, rel: str) -> str:
 
 def inject_android_mk(orig: Path) -> str:
     text = read(orig)
-    if "SM64COOPDX_CN_TEXT" in text:
-        raise SystemExit(f"{ANDROID_MK}: 已含 SM64COOPDX_CN_TEXT，检查上游是否已自行合入")
+    if "src/pc/iquedx" in text:
+        raise SystemExit(f"{ANDROID_MK}: 已含 src/pc/iquedx，检查上游是否已自行合入")
     lines = text.splitlines(keepends=True)
-    idx = next((i for i, l in enumerate(lines) if l.startswith("LOCAL_CFLAGS :=")), None)
+    idx = next((i for i, l in enumerate(lines) if l.startswith("SRC_DIRS :=")), None)
     if idx is None:
-        raise SystemExit(f"{ANDROID_MK}: 找不到 LOCAL_CFLAGS := 行")
-    lines.insert(idx + 1, MK_INSERT)
+        raise SystemExit(f"{ANDROID_MK}: 找不到 SRC_DIRS := 行")
+    lines[idx] = lines[idx].replace(" src/pc/djui ", " src/pc/djui src/pc/iquedx ", 1)
+    if lines[idx] == text.splitlines(keepends=True)[idx]:
+        raise SystemExit(f"{ANDROID_MK}: SRC_DIRS 行里找不到 src/pc/djui")
     return "".join(lines)
 
 
@@ -259,11 +194,13 @@ def compute(name, upstream, pc_base, src_root):
         if not src_file.is_file() or src_file.name == ".gitkeep":
             continue
         rel = src_file.relative_to(src_root).as_posix()
+        # Module sources live outside src/; only existing upstream files need
+        # a three-way merge.
+        if not (pc_base / rel).exists():
+            continue
         base, ours = pc_base / rel, upstream / rel
-        if not base.exists():
-            raise SystemExit(f"PC 基线缺文件: {rel}")
         if not ours.exists():
-            raise SystemExit(f"{name} 上游缺文件: {rel}（新增文件应走 patches/cn_extra/）")
+            raise SystemExit(f"{name} 上游缺文件: {rel}（现有文件不能只存在于 PC 基线）")
         text = read(src_file) if ours.read_bytes() == base.read_bytes() else three_way(ours, base, src_file, rel)
         final[rel] = text
         write(work / rel, text)
@@ -304,37 +241,33 @@ def apply_core(tree: Path, repo: Path, excludes=()) -> None:
 
 
 def verify(name, upstream, final, patch, repo, lang_present):
-    # 语言文件与 configfile.c 也要复制进校验树，否则脚本无处可插。
+    # 语言文件也要复制进校验树，否则脚本无处可插。
     files = sorted(set(final) | set(FRONTEND_FILES) | set(lang_present))
 
-    # --- verify A: 完整链路 0001~0006(excluded) + 平台补丁 + 0007 + 两个插入脚本 ---
+    # --- verify A: 完整链路 0001~0006(excluded) + 平台补丁 + 0007 + 语言插入脚本 ---
     check = _tmp / f"{name}-check"
     pristine_copy(upstream, check, files)
     apply_core(check, repo, EXCLUDED)
     apply(check, patch)
     apply(check, repo / "patches" / FRONTEND_PATCH)
-    run_script(repo, CONFIG_SCRIPT, check)
     run_script(repo, LANG_SCRIPT, check)
     for rel, want in final.items():
         if read(check / rel) != want:
             raise SystemExit(f"{name}: 应用后 {rel} 与三方合并终态不一致")
     check_lang_strings(name, check)
     print(f"  ✅ 0001~0006(--exclude {len(EXCLUDED)}) + {patch.name} + 0007-djui-frontend + "
-          f"add_cn_config.sh + add_lang_strings.sh == 终态（{len(final)} 文件逐字节）")
+          f"add_lang_strings.sh == 终态（{len(final)} 文件逐字节）")
 
-    # --- verify A2: 两个插入脚本幂等 ---
+    # --- verify A2: 语言插入脚本幂等 ---
     if "已齐全" not in run_script(repo, LANG_SCRIPT, check, "--check"):
         raise SystemExit(f"{name}: add_lang_strings.sh 复跑不幂等")
-    if "已齐全" not in run_script(repo, CONFIG_SCRIPT, check, "--check"):
-        raise SystemExit(f"{name}: add_cn_config.sh 复跑不幂等")
-    print("  ✅ 两个插入脚本复跑无改动（幂等）")
+    print("  ✅ 语言插入脚本复跑无改动（幂等）")
 
     # --- verify B: 0007-djui-frontend 真的是可选的 ---
     nofrontend = _tmp / f"{name}-nofrontend"
     pristine_copy(upstream, nofrontend, files)
     apply_core(nofrontend, repo, EXCLUDED)
     apply(nofrontend, patch)
-    run_script(repo, CONFIG_SCRIPT, nofrontend)
     run_script(repo, LANG_SCRIPT, nofrontend)
     for rel in FRONTEND_FILES:
         if read(nofrontend / rel) != read(upstream / rel):
@@ -380,7 +313,7 @@ def main():
                              "先跑 scripts/gen_all_patches.sh")
         if patch.stat().st_size == 0:
             raise SystemExit(f"共用补丁 {patch.relative_to(repo)} 是空的")
-    for script in (LANG_SCRIPT, CONFIG_SCRIPT):
+    for script in (LANG_SCRIPT,):
         if not (repo / script).exists():
             raise SystemExit(f"缺少 {script}")
 
@@ -398,9 +331,6 @@ def main():
         )
     if "--frontend" not in applier or "0007-djui-frontend.patch" not in applier:
         raise SystemExit("scripts/apply_patches.sh 没有接线 0007-djui-frontend.patch")
-    if CONFIG_SCRIPT.split("/")[-1] not in applier:
-        raise SystemExit(f"scripts/apply_patches.sh 没有接线 {CONFIG_SCRIPT}")
-
     # 共用分组补丁里不应出现 lang/*.ini，也不应出现任何平台补丁覆盖的文件。
     core_files = set()
     for p in core_patches(repo):
@@ -461,8 +391,8 @@ def main():
             verify(name, upstream, results[name][1], patch, repo, langs[name])
 
     print("\n完成。共用 0001~0007 与 cn_extra 未改动；"
-          f"{ANDROID_PATCH} 由两个 Android 目标共用，语言字符串与配置项由 "
-          "scripts/add_lang_strings.sh / scripts/add_cn_config.sh 插入。")
+          f"{ANDROID_PATCH} 由两个 Android 目标共用，语言字符串由 "
+          "scripts/add_lang_strings.sh 插入。")
 
 
 if __name__ == "__main__":

@@ -1,22 +1,8 @@
-// Presence test for the 神游 (iQue) Chinese rom.
+// Locates and verifies the iQue ROM used by the text pack.
 //
-// Kept in its own translation unit, separate from rom_checker.cpp, for one
-// practical reason: this is pure filesystem + hashing work with exactly three
-// engine dependencies, so it can be compiled against stubs and exercised by
-// .workbuddy/test_rom_detect/ on a synthetic folder layout (root, one-level
-// dump folder, wrong size, right size with wrong bytes). A bug in the scan
-// would otherwise only show up as "the pack did not turn on" on a player's
-// machine.
-//
-// The engine still runs on the US image; this rom is a second file that the
-// Chinese text pack is read out of (cn_rom_assets.c). See pc_main.c's
-// chinese_text_pack_init() for how it is used.
-//
-// Detection is the original strict one -- 8060928 bytes and this exact MD5 --
-// over two folders only: the one holding the program and the user folder. A
-// dump found next to the program is copied into the user folder and read from
-// there, so a dump on a removable drive or in a throwaway extraction folder
-// keeps working on later launches.
+// Detection accepts only the 8060928-byte dump with the expected MD5, scanning
+// the program directory and user directory. A dump found beside the executable
+// is copied into the user directory when possible.
 
 #include <filesystem>
 #include <sstream>
@@ -31,15 +17,8 @@ extern "C" {
 
 namespace fs = std::filesystem;
 
-// MD5 of the Chinese localisation of SM64 ("神游马力欧64", iQue). This is the
-// exact dump the sm64decomp-cn project is based on, i.e.
-// iQue_Mario_CHN_iQP-SUXXORS/0010cd30.z64 (8060928 bytes, z64 byte order).
-//
-// Only this one is accepted. Near-miss dumps (raw 8 MB cart dumps, trimmed
-// sets, byteswapped copies) hash differently, and the text pack in this build
-// was extracted from *this* image -- treating "some rom that looks Chinese" as
-// a match would mean enabling data derived from a different cartridge than the
-// one the player supplied.
+// MD5 of the supported iQue dump
+// (iQue_Mario_CHN_iQP-SUXXORS/0010cd30.z64, 8060928 bytes, z64 byte order).
 #define IQUE_ROM_MD5  "29047fba820695bd14c5bd7aa1aa4400"
 #define IQUE_ROM_SIZE 8060928
 

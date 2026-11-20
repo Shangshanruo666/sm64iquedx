@@ -42,7 +42,8 @@ switch on automatically.
 
 ## Features
 
- - Simple djui frontend toggle
+ - Main-menu second-level panel with the Chinese Font (iQue) switch and module language
+ - Standalone `iquedx.cfg`; stock configuration files remain untouched
  - Near 1:1 reproduction of *iQue Mario 64*
  - Self-contained font system; Chinese is supported at the code level, not by texture hacks
  - Localised title screen — enable [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) so Coopdx actually shows one
@@ -51,6 +52,25 @@ switch on automatically.
  - Desktop and Android
  - Can build native packages for a given distro
 
+## Installing into an existing source tree
+
+```bash
+git clone https://github.com/toad114514/sm64iquedx --depth 1
+cd sm64iquedx
+
+# Run from the sm64coopdx source root, or point --root at it
+sh ./install.sh --root /path/to/sm64coopdx --no-submodule
+sh ./install.sh --root /path/to/sm64coopdx --no-submodule --dry-run
+sh ./install.sh --root /path/to/sm64coopdx --no-submodule --revert
+
+# Android source trees use --android
+sh ./install.sh --android --root /path/to/sm64coopdx-android --no-submodule
+```
+
+The root `install.sh` is a module installer: it places `module/iquedx/`, applies the registered upstream patches,
+fills gaps from `cn_extra/`, inserts language strings, and supports idempotent re-runs and reverting. Full builds
+and platform packaging live in `scripts/build.sh`.
+
 ## Building
 
 ```bash
@@ -58,14 +78,14 @@ git clone https://github.com/toad114514/sm64iquedx --depth 1
 cd sm64iquedx
 
 # With no arguments it asks you interactively
-sh ./install.sh
+sh ./scripts/build.sh
 
 # Or pass the options directly
-sh ./install.sh -h                        # list every option
-sh ./install.sh -f -p deb                 # with the frontend toggle, produce a .deb
-sh ./install.sh -c -f -p rpm              # localised upstream + frontend + .rpm
-sh ./install.sh -c -d -f -p mac           # localised upstream + djui_modern, produce .app / .dmg
-sh ./install.sh -a -c                     # build only the localised Android APK
+sh ./scripts/build.sh -h                        # list every option
+sh ./scripts/build.sh -f -p deb                 # with the frontend toggle, produce a .deb
+sh ./scripts/build.sh -c -f -p rpm              # localised upstream + frontend + .rpm
+sh ./scripts/build.sh -c -d -f -p mac           # localised upstream + djui_modern, produce .app / .dmg
+sh ./scripts/build.sh -a -c                     # build only the localised Android APK
 ```
 
 Some of the available options:
@@ -74,7 +94,7 @@ Some of the available options:
 | --- | --- |
 | `-a, --android` | Build only the Android APK (needs NDK + Gradle); takes precedence over `--package` |
 | `-c, --chinese` | Use the localised upstream repos `sm64coopdx-Chinese` / `sm64coopdx-Chinese-Android`, maintained by `上善若&梅塔的长名字` |
-| `-f, --frontend` | Apply `patches/0007-djui-frontend.patch`, adding a toggle under Settings → Other; without it you can only edit the config file |
+| `-f, --frontend` | Apply `patches/0007-djui-frontend.patch`, adding an "IQue Deluxe" entry to the main menu; without it, configure `iquedx.cfg` directly |
 | `-d, --djmd` | Apply the [djui_modern](https://github.com/Shangshanruo666/djui_modern) module. **Only valid together with `-c`** |
 | `-p, --package <kind>` | Package the contents of `dist/` into a native package or a portable archive |
 
@@ -109,7 +129,10 @@ repository's licence and are included for research and personal use only.
 
 This repo stores only the **changes**, never a full copy of the upstream sources:
 
-- `src/` — modified files, **mirroring the upstream paths exactly** (the single edit source)
+- `src/` — modified upstream files, mirroring upstream paths (patch input tree)
+- `module/iquedx/` — module sources installed to upstream `src/pc/iquedx/` (no patch generated)
+- `install.sh` — module installer
+- `scripts/build.sh` — full build and packaging entry point
 - `patches/` — patch files; a few tiny changes are not patches but live in `scripts/`
 - `platform/` — per-platform extras and packaging, e.g. the Debian `control` file
 - `scripts/` — patch generators plus small post-apply fixups

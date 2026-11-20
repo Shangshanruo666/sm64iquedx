@@ -6,9 +6,8 @@
 #include "cn_data/cn_unicode_map.h"
 #include "cn_data/cn_unicode_alias.h"
 
-// Declared locally rather than pulled in from the engine headers: this file is
-// also compiled by the host-side tests (.workbuddy/test_cn_unicode.sh,
-// .workbuddy/test_cn_rom_assets.sh), which have no engine headers at all.
+// Declared locally because the host-side tests compile this file without engine
+// headers.
 u8 *convert_string_ascii_to_sm64(u8 *str64, const char *strAscii, bool menu);
 char *sm64_char_to_ascii(char *out, u8 c);
 u8 ascii_char_to_sm64(char c, bool menu);
@@ -172,9 +171,7 @@ CnChar cn_read_char(const u8 *str, s32 index) {
 // string reaches the screen as a row of '?' -- the atlas lookup below only
 // knows iQue codes, and U+2605 is not one of them.
 //
-// Keep in step with the multi-byte entries of sSm64CharMap;
-// .workbuddy/test_cn_unicode.sh cross-checks the two tables so a new one cannot
-// be added there and forgotten here.
+// Keep in step with the multi-byte entries of sSm64CharMap.
 static s32 cn_vanilla_glyph_for(u32 cp) {
     switch (cp) {
         case 0x2605: return 0xFA; // ★ filled star
@@ -499,11 +496,8 @@ bool cn_utf8_has_multibyte(const char *src) {
 // Copy a UTF-8 C string into the storage format, in a caller-provided buffer:
 // 0xFE for a line break, 0xFF to end, literal UTF-8 bytes in between.
 //
-// This is the only conversion for text the vanilla charmap cannot express (a
-// romhack's own level / star name, a mod's dialog). The engine's
-// convert_string_ascii_to_sm64() maps every byte through the single-byte font
-// table, which turns each UTF-8 byte into a random glyph -- that is why a
-// Chinese course name used to reach the screen as garbage or as nothing at all.
+// Use this for text the vanilla charmap cannot express. Converting UTF-8 bytes
+// through the single-byte font table produces unrelated glyphs.
 //
 // `dst` must outlive the call (a static buffer, or the malloc in
 // cn_text_from_utf8) and is registered here: the renderers only ever see a

@@ -1,7 +1,6 @@
 name: Build
 
-# 一条流水线覆盖全部平台（原来是 Build Desktop / Build Android 两个文件，
-# 现在合成一个：同一个 concurrency 组，push 一次只跑一套，取消也一起取消）。
+# 一条流水线覆盖全部平台，五个 job 共用一个 concurrency 组。
 #
 #   linux       ubuntu-22.04       x86_64  → deb / rpm / arch / portable-zip
 #   linux-arm   ubuntu-22.04-arm   aarch64 → deb / arch / portable-zip（不出 rpm）
@@ -10,30 +9,24 @@ name: Build
 #             + macos-15-intel     x86_64  → dmg / portable-zip
 #   android     ubuntu-22.04       arm64-v8a / x86_64 → apk
 #
-# 桌面统一流程：sh install.sh ${IQDX_BUILD_ARGS} -p no  →  sh install.sh -po -p all  → 上传。
-#   编译选项由 workflow_dispatch 的输入拼出来（见下面 on / env）：
+# 桌面统一流程：sh scripts/build.sh ${IQDX_BUILD_ARGS} -p no  →  sh scripts/build.sh -po -p all  → 上传。
+#   编译选项由 workflow_dispatch 的输入拼出（见下面 on / env）：
 #     上游      汉化版(-c) | 原版（无 -c）
-#     UIPatch   开启(-f)   | 关闭
+#     前端入口 开启(-f)   | 关闭
 #     djui_modern 开启(-d) | 关闭
-#   push / PR 触发时三个输入不存在，走默认「汉化版 + 前端 + djui_modern」，
-#   与加这些选项之前的行为完全一致。
-#   ⚠️ djui_modern 只能配汉化版：模块的字体图集 #include 汉化上游自带的
-#      src/pc/djui/cn_glyphs.h。所以「原版 + djui_modern」这组输入会在 install.sh
-#      开头被直接拒绝（提示加 -c 或去掉 -d），不会白克隆一遍再死在编译里。
+#   push / PR 触发时三个输入不存在，走默认「汉化版 + 前端 + djui_modern」。
+#   djui_modern 只能配汉化版：模块的字体图集 #include 汉化上游自带的
+#      src/pc/djui/cn_glyphs.h。该组合在 scripts/build.sh 参数检查阶段拒绝。
 #   -p no   只编译，不打任何格式的包
 #   -po     只打包（跳过克隆/补丁/编译，直接吃上一步留下的 build-iquedx/upstream）
 #
-# 每个 job 只有四件事：装依赖 → 编译 → 打包 → 上传。**不在中间插任何离线测试**
-# （参数自测、workflow 表达式自测那一类）：它们跑的是仓库里的脚本，不是产物，
-# 放在流水线里只会让「编过一次」多等几分钟，而且失败信息远不如本机跑时清楚。
-# 需要这些检查时在本地手动执行，见 docs/LAYOUT.md 的「scripts/」一节。
+# 每个 job 只执行装依赖、编译、打包和上传；离线脚本检查在本机执行，见 docs/LAYOUT.md。
 #
-# ⚠️ 产物名（artifact）不含变体标记：下载前先看 run 的「编译选项」日志行。
+# 产物名不含变体标记；下载前查看 run 的「编译选项」日志行。
 #
 # 产物按格式拆成独立 artifact（不要一个几百 MB 的 zip 里套 dist/），名字里带架构，
 # 因为同一个系统的两种架构会产出同名文件。
-# Arch 包需要 makepkg：x86_64 进 archlinux:latest，aarch64 进 menci/archlinuxarm
-# （官方 archlinux 镜像只有 x86_64）。两者都在容器里跑，宿主机不需要 Arch。
+# Arch 包使用 makepkg：x86_64 进 archlinux:latest，aarch64 进 menci/archlinuxarm。
 
 on:
   workflow_dispatch:
@@ -46,11 +39,11 @@ on:
           - 汉化版
           - 原版
       frontend:
-        description: '应用 UIPatch 前端补丁（0002：设置 → 其他 → 神游汉化）'
+        description: '应用前端入口补丁（主菜单 → 神游豪华版）'
         type: boolean
         default: true
       djui_modern:
-        description: '应用 djui_modern 界面模块（仅汉化版上游；选「原版」时会被 install.sh 拒绝）'
+        description: '应用 djui_modern 界面模块（仅汉化版上游；选「原版」时会被 scripts/build.sh 拒绝）'
         type: boolean
         default: true
   push:
@@ -63,13 +56,8 @@ concurrency:
   cancel-in-progress: true
 
 # ── 编译选项（所有 job 共用）─────────────────────────────────────────────────
-# 为什么用 github.event.inputs 而不是 inputs.*：
-#   1) workflow_dispatch 的输入在 push/PR 下根本不存在，`|| 默认值` 才能兜底；
-#   2) event.inputs 的值**永远是字符串**，不会踩 boolean 的 falsy 陷阱——
-#      `false` 在 `a && b || c` 里是假值，`'false'` 才是真值。
-# 为什么真分支写非空串（'-c'）而不是空串：
-#   `cond && '' || '-c'` 在 cond 为真时 `true && ''` 得到空串（假值），会被 `||`
-#   吃掉，结果永远返回 '-c'。所以只能是「条件真 → 非空串」这个方向。
+# github.event.inputs 在 push/PR 下可用默认值兜底，且值始终是字符串。
+# 真分支使用非空串，避免空串被 || 当成假值。
 env:
   IQDX_CHINESE: ${{ github.event.inputs.upstream || '汉化版' }}
   IQDX_FRONTEND: ${{ github.event.inputs.frontend || 'true' }}
@@ -100,10 +88,10 @@ jobs:
         run: |
           echo "编译选项：${IQDX_BUILD_ARGS:-（无：原版 + 不带可选模块）}"
           echo "  上游=$IQDX_CHINESE  前端=$IQDX_FRONTEND  djui_modern=$IQDX_DJUI"
-          sh install.sh ${IQDX_BUILD_ARGS} -p no
+          sh scripts/build.sh ${IQDX_BUILD_ARGS} -p no
 
       - name: 打包（只用已有构建产物）
-        run: sh install.sh -po -p all --path build-iquedx/upstream
+        run: sh scripts/build.sh -po -p all --path build-iquedx/upstream
 
       - name: 打包 Arch（ubuntu 没有 makepkg，进 archlinux 容器跑）
         run: |
@@ -117,7 +105,7 @@ jobs:
               # makepkg 拒绝 root
               useradd -m builder
               chown -R builder /w
-              su builder -c "sh install.sh -po -p arch --path build-iquedx/upstream"
+              su builder -c "sh scripts/build.sh -po -p arch --path build-iquedx/upstream"
               chown -R "$HOST_UID:$HOST_GID" /w
             '
 
@@ -183,19 +171,19 @@ jobs:
         run: |
           echo "编译选项：${IQDX_BUILD_ARGS:-（无：原版 + 不带可选模块）}"
           echo "  上游=$IQDX_CHINESE  前端=$IQDX_FRONTEND  djui_modern=$IQDX_DJUI"
-          sh install.sh ${IQDX_BUILD_ARGS} -p no
+          sh scripts/build.sh ${IQDX_BUILD_ARGS} -p no
 
       # aarch64 拆成两步打：坏在 deb 还是 zip，一眼就看出来。
       # （`-p all` 在 Linux 上会一次跑 deb/rpm/arch/zip，出错只剩一个 exit code）
       - name: 打包 .deb
         env:
           IQDX_DEBUG: 1
-        run: sh install.sh -po -p deb --path build-iquedx/upstream
+        run: sh scripts/build.sh -po -p deb --path build-iquedx/upstream
 
       - name: 打包便携 zip
         env:
           IQDX_DEBUG: 1
-        run: sh install.sh -po -p zip --path build-iquedx/upstream
+        run: sh scripts/build.sh -po -p zip --path build-iquedx/upstream
 
       - name: 打包 Arch（官方 archlinux 镜像没有 arm64，用 menci/archlinuxarm）
         run: |
@@ -206,7 +194,7 @@ jobs:
               # 不需要再动 pacman；-po 分支也不要求 git。
               useradd -m builder
               chown -R builder /w
-              su builder -c "sh install.sh -po -p arch --path build-iquedx/upstream"
+              su builder -c "sh scripts/build.sh -po -p arch --path build-iquedx/upstream"
               chown -R "$HOST_UID:$HOST_GID" /w
             '
 
@@ -292,27 +280,18 @@ jobs:
         run: |
           echo "编译选项：${IQDX_BUILD_ARGS:-（无：原版 + 不带可选模块）}"
           echo "  上游=$IQDX_CHINESE  前端=$IQDX_FRONTEND  djui_modern=$IQDX_DJUI"
-          sh install.sh ${IQDX_BUILD_ARGS} -p no
+          sh scripts/build.sh ${IQDX_BUILD_ARGS} -p no
 
       # -p all 在 Windows 上出两样：Inno Setup 安装向导 + 便携 zip。
       # 万一 ISCC 没找到，setup 分支只警告、zip 照出，不会整步失败。
       - name: 打包（安装向导 + 便携 zip）
-        run: sh install.sh -po -p all --path build-iquedx/upstream
+        run: sh scripts/build.sh -po -p all --path build-iquedx/upstream
 
-      # ISCC 编译通过只说明脚本语法没问题，装得对不对没人验。静默装到一个
-      # 临时目录、检查主程序在不在、再静默卸掉 —— 三条都过了才算向导能用。
+      # 静默安装到临时目录、检查主程序、再静默卸载。
       # /DIR 是原生程序参数，必须是 Windows 路径。
       #
-      # ⚠️ 必须关掉 MSYS2 的参数改写。这个 job 的默认 shell 是 msys2，它会把
-      # 「/ 开头」的 argv 当成 POSIX 路径改写（/VERYSILENT → C:/msys64/VERYSILENT，
-      # /DIR=C:\... → 同样被改坏）。Inno 认不出这些开关就当没传，于是**弹图形向导
-      # 等人点下一步**；无头 runner 上没人可点，就一路挂到 job 超时。
-      # 首次上线时正是如此：编译只用 8 分半，冒烟步骤挂了 5 小时 49 分，
-      # 最后被 6 小时 job 上限杀掉（run 43164325739）。mkexe.sh 调 ISCC 时的
-      # /D 参数踩的是同一个坑，见那里的注释。
-      #
-      # timeout-minutes 是第二道保险：即使将来又冒出别的「等输入」型挂起，
-      # 也只在十分钟内失败，不会白烧掉整个 job 预算。
+      # MSYS2 会把 / 开头的 argv 改写成 POSIX 路径；Inno Setup 参数需要完整保留。
+      # timeout-minutes 限制图形向导等交互型挂起。
       - name: 冒烟测试安装向导（静默安装 → 检查 → 卸载）
         timeout-minutes: 10
         run: |
@@ -406,7 +385,7 @@ jobs:
         run: |
           echo "编译选项：${IQDX_BUILD_ARGS:-（无：原版 + 不带可选模块）}"
           echo "  上游=$IQDX_CHINESE  前端=$IQDX_FRONTEND  djui_modern=$IQDX_DJUI"
-          sh install.sh ${IQDX_BUILD_ARGS} -p no
+          sh scripts/build.sh ${IQDX_BUILD_ARGS} -p no
 
       - name: 检查 .app 自包含（不能链回 brew）
         run: |
@@ -428,7 +407,7 @@ jobs:
           file "$app/sm64coopdx"
 
       - name: 打包（app + dmg，含 ad-hoc 签名）
-        run: sh install.sh -po -p all --path build-iquedx/upstream
+        run: sh scripts/build.sh -po -p all --path build-iquedx/upstream
 
       - name: 上传 .dmg
         uses: actions/upload-artifact@v4
@@ -488,12 +467,12 @@ jobs:
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
-      # install.sh 内部顺序：make TOUCH_CONTROLS=1（生成资源）→ gradle assembleRelease → 收集 APK。
+      # scripts/build.sh 内部顺序：make TOUCH_CONTROLS=1（生成资源）→ gradle assembleRelease → 收集 APK。
       - name: 编译 APK
         run: |
           echo "编译选项：${IQDX_BUILD_ARGS:-（无：原版 + 不带可选模块）}"
           echo "  上游=$IQDX_CHINESE  前端=$IQDX_FRONTEND  djui_modern=$IQDX_DJUI"
-          sh install.sh -a ${IQDX_BUILD_ARGS} -p no
+          sh scripts/build.sh -a ${IQDX_BUILD_ARGS} -p no
 
       - name: 签名（用上游自带的测试证书）
         run: |

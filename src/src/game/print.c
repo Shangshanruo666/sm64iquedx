@@ -446,7 +446,6 @@ void render_text_labels(void) {
 
     for (i = 0; i < sTextLabelsCount; i++) {
         for (j = 0; j < sTextLabels[i]->length; j++) {
-#if defined(SM64COOPDX_CN_TEXT)
             // iQue pseudo-glyphs: bytes >= 0xA0 that are not plain font cells.
             // 0xB0 ("按") is a 2x2 block of coloured HUD cells, so
             // char_to_glyph_index() returns GLYPH_SPACE for it and the vanilla
@@ -468,7 +467,6 @@ void render_text_labels(void) {
                 cn_draw_hud_pseudo(anchor - 16, topY, 0xB0);
                 continue;
             }
-#endif
             glyphIndex = char_to_glyph_index(sTextLabels[i]->buffer[j]);
 
             if (glyphIndex != GLYPH_SPACE) {

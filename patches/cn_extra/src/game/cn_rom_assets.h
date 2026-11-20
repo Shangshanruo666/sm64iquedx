@@ -1,28 +1,8 @@
-// cn_rom_assets.h - the Chinese (iQue) text pack, read out of the ROM at
-// runtime instead of compiled into the binary.
+// The Chinese text pack is read from the player's iQue ROM at runtime. The
+// engine still runs on the US image; the iQue file is opened read-only.
 //
-// Why this exists
-// ---------------
-// An earlier revision baked the glyphs, the dialog text and the localised
-// textures into the executable as C arrays. That works, but it means the binary
-// *is* a copy of Nintendo/iQue assets: anyone who downloads a build owns the
-// artwork and the translation without ever supplying the cartridge, and the
-// project cannot honestly claim otherwise.
-//
-// So the pack is now streamed from the player's own 神游 dump:
-//
-//   * the engine still runs on the US image (that is where the game comes from)
-//   * the Chinese pack is a *second* file, opened read-only, and every byte of
-//     the pack comes out of it
-//   * nothing here is derived data except the offsets below -- and an offset is
-//     a fact about the cartridge's layout, not a copy of its contents
-//
-// What lives where
-// ----------------
-// Everything text-related is inside segment 2, which the ROM stores as one MIO0
-// block at file offset 0x0E7500 and which expands to 201344 bytes. The layout
-// was measured, not guessed, and each anchor below was confirmed by reproducing
-// the previously-compiled arrays byte for byte:
+// Text data lives in segment 2, stored as an MIO0 block at file offset 0x0E7500
+// and expanded to 201344 bytes:
 //
 //   0x16880  1072 CJK glyphs, two 16-byte ia1 tiles each (verified 1072/1072)
 //   0x04A00  124 coloured HUD cells, 16x16 RGBA16, 0x200 bytes each (124/124)
@@ -30,8 +10,6 @@
 //   0x29ABC  course name table, 26 pointers
 //   0x2A1A8  act name table, 97 pointers
 //
-// .workbuddy/probe_ique_seg2.py and probe_ique_tables.py re-derive all of this
-// from the ROM; run them if a future dump ever disagrees.
 
 #ifndef CN_ROM_ASSETS_H
 #define CN_ROM_ASSETS_H
@@ -60,11 +38,7 @@
 #define CN_ROM_DIALOG_COUNT  170
 #define CN_ROM_DIALOG_STRIDE 16
 #define CN_ROM_DIALOG_LINES  4     // u8  linesPerBox
-// The two geometry fields are u16, not u8, and they do NOT start at 5: byte 5
-// is padding. Measured against the official source entry by entry
-// (DIALOG_000 = left 30 / width 200, DIALOG_001 = 95 / 200), and pinned by
-// .workbuddy/verify_cn_dialogs.py. Reading leftOffset as a byte at 5 yields a
-// constant 0, which is why this used to look plausible and be wrong.
+// Byte 5 is padding; both geometry fields are big-endian u16.
 #define CN_ROM_DIALOG_LEFT   6     // u16 leftOffset
 #define CN_ROM_DIALOG_WIDTH  8     // u16 width
 #define CN_ROM_DIALOG_STR    12    // u32 address in the 0x02000000 window
@@ -128,13 +102,8 @@ const u8 *cn_rom_dialog_str(u32 index);
 // Course name `slot` (0..25, the same order as seg2_course_name_table) and act
 // name `index` (0..89).
 //
-// Both return a pointer to a private, mutable copy rather than into the
-// segment buffer, because of the 3-byte vanilla prefix: every consumer of the
-// course table either skips it with `+ 3` or expects the base to be a token
-// boundary (cn_is_cn_string walks from base + 3). The iQue ROM's own strings do
-// NOT carry that prefix -- only the previously-compiled arrays did -- so the
-// loader re-creates it, byte for byte what text/cn_courses_cn.inc.c used to
-// hold. Act names have no prefix and are copied verbatim.
+// Both return private mutable buffers. Course names include the 3-byte vanilla
+// number prefix expected by callers; act names are copied verbatim.
 //
 // NULL when the rom is not loaded or the slot is out of range; callers must
 // then leave the vanilla pointer in place.
@@ -142,12 +111,6 @@ const u8 *cn_rom_course_name(u32 slot);
 const u8 *cn_rom_act_name(u32 index);
 
 // True when `str` points anywhere inside one of the name buffers above.
-//
-// cn_is_cn_string() used to compare pointers for equality, which quietly broke
-// every caller that walked a name forward -- skipping the " 1 " decoration in
-// front of a course name lands six bytes in, not on the registered base or
-// base+3, and the renderer then treated UTF-8 as vanilla bytes. A containment
-// test is what those callers actually mean.
 bool cn_rom_name_contains(const u8 *str);
 
 // Raw pointer into the decompressed segment, for tables that are used as-is.

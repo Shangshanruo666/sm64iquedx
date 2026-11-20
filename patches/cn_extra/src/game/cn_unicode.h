@@ -10,17 +10,8 @@
 #define CN_CHAR_BYTE_SPACE     0x9E
 #define CN_CHAR_BYTE_TERMINATOR 0xFF
 
-// ---------------------------------------------------------------------------
-// One text encoding for everything.
-// ---------------------------------------------------------------------------
-//
-// Until now the pack spoke iQue: a dense two-byte stream (0x01-0x05 + low byte)
-// that is byte-for-byte indistinguishable from the vanilla single-byte font
-// (vanilla '1' is 0x01, CN 的 is 0x01 0x01). That ambiguity is why every walker
-// had to be *told* which encoding it was looking at, why the pack needed its own
-// dialog table, and why a Lua replacement could not be Chinese.
-//
-// All text is now UTF-8, terminated by 0xFF, with 0xFE as the line break:
+// Text stored by the pack is UTF-8, terminated by 0xFF, with 0xFE as the line
+// break:
 //
 //   0xFF                 end of string
 //   0xFE                 new line      (== DIALOG_CHAR_NEWLINE)
@@ -34,12 +25,8 @@
 // A UTF-8 character with no glyph in the atlas is drawn as '?', which is the
 // only failure mode the renderer has: no string is ever silently skipped.
 //
-// One loop reads all three; what the *renderer* has to ask is a different and
-// narrower question -- does this string contain a 16x16 CJK glyph (which needs
-// the 20px pitch) -- see cn_string_has_wide(). And cn_utf8_to_engine() asks a
-// third one: can the whole string be spelled with the vanilla font, in which
-// case it is not Chinese text at all and goes back through the original
-// renderer, punctuation and all.
+// cn_string_has_wide() selects the 20px CJK line pitch. cn_utf8_to_engine()
+// keeps strings representable by the vanilla font on the original renderer.
 //
 // --- the icon escape -------------------------------------------------------
 //

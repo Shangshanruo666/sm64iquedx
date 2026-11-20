@@ -1,32 +1,26 @@
 #!/bin/sh
-# 把补丁叠加到一份干净的上游 checkout 上。
+# 把补丁和模块源码叠加到一份干净的上游 checkout 上。
 #
-# 补丁全部平铺在 patches/ 下，文件名 = 四位编号 + 分组 + 职责，**编号就是应用
-# 顺序**（`sort` 即顺序）：
+# 补丁平铺在 patches/ 下，四位编号决定应用顺序：
 #
-#   patches/0001-build-and-config.patch   构建开关（Makefile / configfile）
+#   patches/0001-build-and-config.patch   Makefile 的模块源码目录
 #   patches/0002-rom-assets.patch         神游 ROM 探测与资源读取
 #   patches/0003-text-core.patch          编码/字形核心、HUD 与标题文本
 #   patches/0004-dialog.patch             对话框表与渲染
 #   patches/0005-menus.patch              文件选择、选星盘、标题过场
 #   patches/0006-asset-overlay.patch      iQue 贴图/几何覆盖
 #   patches/0007-djui-frontend.patch      可选前端（--frontend 才应用）
-#   patches/0008-android.patch            Android 平台增量（仅 android / android-cn）
+#   patches/0008-android.patch             Android 平台增量（仅 android / android-cn）
 #   patches/cn_extra/                     上游不存在的新增文件，直接拷贝
-#
-# 分组只体现在文件名里：可选组靠前缀 glob 区分（0007-* / 0008-*），不给可选的
-# 补丁再套一层目录。
+#   module/iquedx/                        模块源码，直接拷贝到 src/pc/iquedx/
 #
 # 四套上游共用 0001~0006；0007 可选；0008 由两个 Android 目标共用。
-#
-# lang/*.ini 的改动既不在任何补丁里、也不做成补丁：各上游的 ini 行号与自带条目
-# 都不同，做成补丁每个上游一份，量太大也不好维护。改由
-# scripts/add_lang_strings.sh 按键插入（已存在则跳过），四套上游共用一份。
-# src/pc/configfile.c 的中文配置项同理，由 scripts/add_cn_config.sh 插入。
+# lang/*.ini 的 Chinese 条目由 scripts/add_lang_strings.sh 按键插入。
+# 模块配置保存在 iquedx.cfg，不修改原版 configfile.c。
 #
 # Android 上 0001-build / 0002-rom 里各有文件要跳过（该列表必须与
 # scripts/gen_platform_patches.py 的 EXCLUDED 一致，生成脚本会做一致性断言）。
-# 其中 Makefile / pc_main.c 由 0008-android 直接给出终态，configfile.c 由插入脚本补。
+# 其中 Makefile / pc_main.c 由 0008-android 直接给出终态。
 #
 # 重复执行是安全的：已应用的补丁与已存在的字符串都会被识别并跳过。
 set -eu
@@ -39,7 +33,7 @@ usage() {
               （Shangshanruo 的 PC 汉化版也用这个目标）
   android     ManIsCat2/sm64coopdx
   android-cn  Shangshanruo666/sm64coopdx-Chinese-Android
-  --frontend  额外应用 0007-djui-frontend.patch，在「设置 → 其他」里显示中文字库开关
+  --frontend  额外应用 0007-djui-frontend.patch，在主菜单显示 iquedx 入口
 
 上游根目录必须是 upstream.txt 声明的 commit 的干净 checkout。
 EOF
@@ -64,7 +58,7 @@ P="$root/patches"
 FRONT_PATCH="$P/0007-djui-frontend.patch"
 PLAT_PATCH="$P/0008-android.patch"
 # 两个 Android 上游共用同一份平台补丁：它们的 Makefile / pc_main.c / Android.mk
-# 内容完全相同，以前每目标一份只是上下文漂移（configSnapTouch vs configElementSnap）。
+# 内容相同。
 
 platform=""
 case "$target" in
@@ -75,14 +69,12 @@ case "$target" in
         platform="$PLAT_PATCH"
         set -- \
             --exclude=Makefile \
-            --exclude=src/pc/configfile.c \
             --exclude=src/pc/pc_main.c
         ;;
     android-cn)
         platform="$PLAT_PATCH"
         set -- \
             --exclude=Makefile \
-            --exclude=src/pc/configfile.c \
             --exclude=src/pc/pc_main.c
         ;;
     *) echo "未知目标: $target" >&2; usage ;;
@@ -97,12 +89,10 @@ done
     exit 1
 }
 [ -d "$P/cn_extra" ] || { echo "缺少 patches/cn_extra/" >&2; exit 1; }
+[ -d "$root/module/iquedx" ] || { echo "缺少 module/iquedx/" >&2; exit 1; }
 
-# 补丁已改成平铺在 patches/ 下。两种情况都要拦，因为它们会让同一处改动被应用
-# 两次（症状是 hunk 冲突）或者读到一份没人更新的旧副本：
-#   * 残留的旧分组目录 01-build/ … 08-platform/；
-#   * 文件名不是「编号-分组」的平铺补丁（拆分前的 0001-src-overlay.patch 等）。
-olddirs=$(ls -d "$P"/0[1-8]-*/ 2>/dev/null || true)
+# 残留的旧分组目录会让同一处改动被应用两次。
+olddirs=$(ls -d "$P"/0[1-9]-*/ 2>/dev/null || true)
 if [ -n "$olddirs" ]; then
     echo "错误: patches/ 下还有旧的按目录分组，补丁已改成平铺（编号-分组-职责.patch）：" >&2
     printf '%s\n' "$olddirs" | sed 's/^/  /' >&2
@@ -112,7 +102,7 @@ stray=""
 for f in "$P"/*.patch; do
     [ -e "$f" ] || continue
     case "$(basename "$f")" in
-        000[1-8]-*) ;;
+        000[1-9]-*) ;;
         *) stray="$stray
   $f" ;;
     esac
@@ -150,6 +140,15 @@ apply_patch() {
     fi
 }
 
+copy_module_sources() {
+    mkdir -p "$upstream/src/pc/iquedx"
+    for f in "$root/module/iquedx"/*.c "$root/module/iquedx"/*.h; do
+        [ -f "$f" ] || continue
+        cp "$f" "$upstream/src/pc/iquedx/${f##*/}"
+        echo "  同步 src/pc/iquedx/${f##*/}"
+    done
+}
+
 echo "目标: $target  上游: $upstream"
 # 文件名编号是全局的，glob 排序即应用顺序（0001 → 0008）。
 for patch in "$P"/000[1-6]-*.patch; do
@@ -162,11 +161,17 @@ fi
 if [ "$frontend" = yes ]; then
     apply_patch "$FRONT_PATCH"
 fi
+copy_module_sources
 
 # cn_extra/ 的语义是「上游不存在的新增文件」，所以只补缺、不覆盖：
 # 汉化版 Android 自带的 lang/Chinese.ini 必须原样留着，不能被 PC 那份顶掉。
 copy_extras() {
-    ( cd "$P/cn_extra" && find . -type f -print ) | sed 's|^\./||' | while IFS= read -r rel; do
+    if [ -x /usr/bin/find ]; then
+        find_bin=/usr/bin/find
+    else
+        find_bin=find
+    fi
+    ( cd "$P/cn_extra" && "$find_bin" . -type f -print ) | sed 's|^\./||' | while IFS= read -r rel; do
         if [ -e "$upstream/$rel" ]; then
             echo "  保留上游已有的 $rel"
             continue
@@ -178,13 +183,6 @@ copy_extras() {
 }
 
 copy_extras
-
-# configfile.c 的中文配置项：Android 上 01-build 因为上下文漂移被 --exclude
-# 掉了，这里补上。（PC 目标不用管，01-build 已经直接把它改好了）
-if [ "$target" != pc ]; then
-    echo "配置项:"
-    sh "$root/scripts/add_cn_config.sh" "$upstream"
-fi
 
 # 必须在 cn_extra 之后：PC 的 lang/Chinese.ini 就是 cn_extra 带过来的。
 echo "语言字符串:"

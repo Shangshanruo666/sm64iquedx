@@ -2,21 +2,8 @@
 
 #include "game/cn_font.h"
 
-// Declares `_var` as a `const u8 *` that points at the CN translation when the
-// text pack is active, and at a private stack copy of the vanilla ROM string
-// otherwise.
-//
-// The old form of this macro allocated a fixed-size array and memcpy'd into it:
-//     u8 _var[TEXT_STAR_LENGTH]; memcpy(_var, gTEXT_STAR, TEXT_STAR_LENGTH);
-// That cannot work for CN text, because a two-byte-per-character encoding has
-// no fixed relationship to the vanilla single-byte length -- "STAR" is 2 bytes
-// of vanilla but "星星" is 6 bytes of CN. Copying into the vanilla-sized array
-// would overflow it. Pointing at the shared read-only CN array sidesteps the
-// length problem entirely; the stack copy only has to be big enough for the
-// vanilla string, which is what TEXT_*_LENGTH already describes.
-//
-// `_id` is a CNLabelId from cn_font.h. Every vanilla render entry point takes
-// `const u8 *`, so the call sites need no changes beyond naming the label.
+// CN 标签使用共享只读数组；未命中时回退到原版长度的栈上副本。
+// _id 是 cn_font.h 中的 CNLabelId。
 #define INGAME_TEXT_COPY(_var, _text, _id) \
     u8 _var ## _vanilla[_text ## _LENGTH]; \
     memcpy(_var ## _vanilla, g ## _text, _text ## _LENGTH); \
@@ -25,19 +12,12 @@
 
 #define INGAME_TEXT_PTR(_text) g ## _text
 
-// Mutable variant, for the call sites that overwrite the buffer after copying
-// (star_select's per-star number, file_select's save-slot letter and the
-// "MARIO A JUST ERASED" slot digit). Those all take CN_LABEL_NONE -- they hold
-// a digit or a letter, not translatable text -- but they must stay writable, so
-// they cannot use the const pointer form above.
+// 可写变体用于复制后修改数字或字母的调用点。
 #define INGAME_TEXT_COPY_MUTABLE(_var, _text) \
     u8 _var[_text ## _LENGTH]; \
     memcpy(_var, g ## _text, _text ## _LENGTH)
 
-// Same, for a label the current build never draws (textCatch is US-unused).
-// __attribute__((unused)) has to sit on the pointer declaration itself, because
-// the macro now expands to a statement sequence rather than one declaration --
-// so the old "UNUSED u8 x[] = {...}" prefix no longer reaches it.
+// 未使用标签的指针声明需要单独标注 unused。
 #define INGAME_TEXT_COPY_UNUSED(_var, _text, _id) \
     u8 _var ## _vanilla[_text ## _LENGTH]; \
     memcpy(_var ## _vanilla, g ## _text, _text ## _LENGTH); \

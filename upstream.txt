@@ -1,6 +1,6 @@
 # 补丁基线
 #
-# 这里的键值被 install.sh 直接读取（`key = value`），改上游只要改这个文件。
+# 上游基线由 scripts/build.sh 读取。
 # 注意 `repo` 与 `cn-repo` 只差前缀，读取时按行首锚定，不会互相命中。
 
 # 原版 CoopDX / Super Mario 64 Co-op Deluxe        - main v1.5.1

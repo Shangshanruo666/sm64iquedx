@@ -10,7 +10,6 @@
 
 // Only compiled when the CN text pack is enabled (the flag is injected
 // through C_DEFINES, so flipping it triggers a full rebuild).
-#if defined(SM64COOPDX_CN_TEXT)
 
 #include "types.h"
 #include "macros.h"
@@ -5720,4 +5719,3 @@ const Gfx cn_dl_copyright[] = {
     gsSPEndDisplayList(),
 };
 
-#endif // SM64COOPDX_CN_TEXT

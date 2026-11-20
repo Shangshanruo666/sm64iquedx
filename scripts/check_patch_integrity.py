@@ -1,20 +1,8 @@
 #!/usr/bin/env python3
-"""补丁自洽性检查，不需要任何上游 checkout。
+"""离线校验补丁 hunk 计数以及补丁引用的 cn_extra 文件。
 
-为什么需要它：`patches/0008-android.patch` 由 `gen_platform_patches.py` 从一份
-Android 基线生成，本机不一定有那份基线，所以改完 PC 侧往往只能手改平台补丁。
-手改最容易犯两个错，两个都不会被 `sh -n` 或普通 grep 抓到：
-
-1. **改了 hunk 内容，忘了同步 `@@ -a,b +c,d @@` 的计数。** `git apply` 会报
-   "corrupt patch at line N"，而 N 是 hunk 的起始行，离真正出错的地方很远。
-2. **删掉 `cn_extra/` 里的一个头文件，某个补丁里还留着 `#include`。** PC 目标
-   照样编过（那个补丁的 include 只在 Android 分支里），等到 Android CI 才炸。
-
-用法（在仓库根目录）：
-
-    python3 scripts/check_patch_integrity.py
-
-退出码 0 = 全过。可放进 CI，不需要网络，也不需要 `upstream.txt` 里的任何仓库。
+用法：python3 scripts/check_patch_integrity.py
+退出码 0 表示通过，不需要网络或上游 checkout。
 """
 
 from __future__ import annotations
@@ -45,13 +33,11 @@ def hunk_bodies(text: str):
         old = new = 0
         while j < len(lines):
             line = lines[j]
-            # A new file / hunk boundary ends this hunk.
+            # 新文件或下一个 hunk 开始当前 hunk 结束。
             if (line.startswith("@@") or line.startswith("--- ")
                     or line.startswith("+++ ") or line.startswith("diff ")):
                 break
-            # `\ No newline at end of file` is metadata: it can sit *between* the
-            # last `-` line and the first `+` line of a hunk, so skip it instead
-            # of ending the hunk there.
+            # \ No newline at end of file 是元数据，不参与 hunk 计数。
             if line.startswith("\\"):
                 j += 1
                 continue
@@ -63,8 +49,7 @@ def hunk_bodies(text: str):
                 old += 1
                 new += 1
             else:
-                # An empty string here is the blank line diff -u puts between
-                # hunks; anything else means the patch is malformed.
+                # 空行表示当前 hunk 结束。
                 break
             j += 1
         yield i + 1, declared_old, declared_new, old, new
@@ -87,9 +72,7 @@ def main() -> int:
                 )
     notes.append(f"{len(patches)} 个补丁的 hunk 计数自洽")
 
-    # 补丁里 import 的 cn_*.h 必须真的存在于 cn_extra/（本包新增的头文件只会
-    # 在那里；上游不可能有）。按 basename 匹配，因为补丁里的 include 可能是
-    # 相对的（"cn_font.h"）也可能是带目录的（"game/cn_rom_assets.h"）。
+    # 补丁引用的 cn_*.h 必须存在于 cn_extra/，按文件名匹配。
     extra = repo / "patches" / "cn_extra"
     provided = {p.name for p in extra.rglob("*") if p.is_file()}
     missing: dict[str, set[str]] = {}
@@ -111,8 +94,7 @@ def main() -> int:
         )
     notes.append(f"补丁引用的 cn_* 头文件都在 cn_extra/（{len(provided)} 个文件）")
 
-    # cn_extra 里的每个文件都必须是「上游不存在的新增文件」，所以它自己不能
-    # 出现在任何补丁的 `--- a/` 里：那会让同一份内容被应用两次。
+    # cn_extra/ 与补丁目标文件重叠会导致同一份内容被应用两次。
     patched = set()
     for patch in patches:
         for line in patch.read_text(encoding="utf-8").split("\n"):

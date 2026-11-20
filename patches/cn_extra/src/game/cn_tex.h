@@ -45,18 +45,11 @@ s32 cn_tex_gauge_dy(void);
 // `y`. Returns 0 for every texture that is not one of the gauge wedges, and 0
 // when the pack is off.
 //
-// This is what djui_hud_render_texture() applies, so a mod that rebuilds the
-// widget by hand out of `texture_power_meter_*` lands in the right place
-// without knowing anything about iQue. Applying it inside the binding rather
-// than at each call site is the point: the set of callers is "every mod ever
-// written", and it grows after we ship.
+// Applied inside the HUD binding so mods using the power-meter textures get
+// the same offset as the vanilla display list.
 f32 cn_tex_gauge_texture_dy(const void *texture, f32 texelScale);
 
-// Called at the end of rom_assets_load(). The asset arrays have just been
-// refilled from the US rom, so any earlier backup is stale and must be retaken
-// before the overlay is re-applied. Without this, a second rom load would
-// "restore" the CN pixels we had saved as if they were the originals.
-// `active` is the pack state to apply once the backup has been refreshed.
+// Called after rom_assets_load() refreshes the asset arrays.
 void cn_tex_on_rom_loaded(bool active);
 
 #endif // CN_TEX_H

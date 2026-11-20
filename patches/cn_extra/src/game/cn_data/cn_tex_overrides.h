@@ -1,28 +1,14 @@
-// cn_tex_overrides.h - what is left of the iQue texture overlay after the
-// pixels moved out of the binary.
-//
-// The twelve textures (power meter left/right, the two act-selector "COURSE"
-// boards, the eight title frames) are no longer compiled in. They are read out
-// of the player's 神游 rom at startup: three MIO0 blocks are expanded and the
-// twelve cells copied into one contiguous buffer. See cn_rom_assets.c, which
-// also documents which block and offset each one lives at.
-//
-// What stays here is the *geometry*, because unlike the pixels it was never
-// extracted from the picture -- it is eight numbers whose only job is to line
-// the gauge up with the redrawn artwork.
+// Geometry for the iQue power-meter overlay. Texture pixels are loaded at
+// runtime by cn_rom_assets.c.
 
 #ifndef CN_TEX_OVERRIDES_H
 #define CN_TEX_OVERRIDES_H
 
 #include "types.h"
 
-// ---------------------------------------------------------------------------
-// The one piece of geometry iQue moved.
-//
-// `vertex_power_meter_health_segments` (actors/power_meter/model.inc.c) is the
-// four-vertex quad the coloured health gauge is drawn into. In the US rom it
-// straddles the widget origin (y = -16 .. +16). iQue drew it lower, because the
-// redrawn power-meter artwork is itself four texels lower inside the same 32x64
+// `vertex_power_meter_health_segments` is the four-vertex gauge quad. The US
+// ROM straddles the widget origin (y = -16..+16); iQue moves it lower with the
+// redrawn artwork.
 // cell -- 「能量」 is a 16px glyph where "POWER" was 8px, so the whole picture was
 // nudged down to keep the label clear of the cloud.
 //

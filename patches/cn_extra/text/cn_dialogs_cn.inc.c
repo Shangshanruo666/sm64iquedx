@@ -1,16 +1,7 @@
-// CN (iQue) dialog wiring -- no dialog text lives here any more.
+// iQue dialog accessors. Strings and page heights come from segment 2 offset
+// 0x28B8C (170 entries, 16 bytes each).
 //
-// Every string and every page height is read out of the player's own 神游
-// rom at startup (src/game/cn_rom_assets.c, segment 2 offset 0x28B8C,
-// 170 entries x 16 bytes: linesPerBox / leftOffset / width / str).
-//
-// Measured, not guessed: the ROM table was checked entry by entry against
-// the previously-compiled arrays and agrees on all 170 (linesPerBox AND
-// string address). .workbuddy/probe_ique_tables.py re-derives that check.
-//
-// These are expressions, not array objects -- see the note in
-// text/define_text.inc.c for why nothing may use them in a static
-// initialiser any more.
+// These are expressions, so they cannot be used in static initializers.
 
 #define cn_dialog_lines_DIALOG_000 (cn_rom_dialog_lines(0))
 #define cn_dialog_DIALOG_000 (cn_rom_dialog_str(0))

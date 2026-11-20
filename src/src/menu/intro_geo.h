@@ -6,13 +6,11 @@
 
 #include "types.h"
 
-#if defined(SM64COOPDX_CN_TEXT)
 // Baked iQue title-intro geometry (src/menu/cn_intro_data.c). The wordmark and
 // the copyright card are compiled-in copies rather than ROM overlays because
 // the CN mesh has a different vertex count, which shifts the segment layout.
 extern const Gfx cn_dl_logo[];
 extern const Gfx cn_dl_copyright[];
-#endif
 #include "engine/graph_node.h"
 
 extern bool gSkipInterpolationTitleScreen;

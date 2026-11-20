@@ -8,20 +8,14 @@
  #include "hud.h"
  #include "audio/external.h"
  #include "area.h"
-@@ -141,9 +142,28 @@
+@@ -141,8 +142,15 @@
  #ifdef VERSION_EU
              print_text(20, 20, "START");
  #else
-+#if defined(SM64COOPDX_CN_TEXT)
+-            print_text_centered(60, 38, "PRESS");
+-            print_text_centered(60, 20, "START");
 +            if (gCnTextPackActive) {
-+                // iQue shows "按 Start". "按" is not a single font cell: it is a
-+                // pseudo-glyph assembled from a 2x2 block of coloured HUD cells
-+                // during the render pass (see cn_draw_hud_pseudo()). This
-+                // function runs in the *update* phase, before a display list
-+                // exists, so we only queue a one-byte 0xB0 label for
-+                // render_text_labels() to expand -- exactly like the official CN
-+                // build's `u8 sp18[] = { 0xB0, 0x00 }`. "START" stays a normal
-+                // ASCII line below it.
++                // 0xB0 是渲染阶段展开的「按」伪字形；更新阶段只写入该标签字节。
 +                u8 sp18[] = { 0xB0, 0x00 };
 +                print_text_centered(60, 38, (char *) sp18);
 +                print_text_centered(60, 20, "START");
@@ -29,28 +23,21 @@
 +                print_text_centered(60, 38, "PRESS");
 +                print_text_centered(60, 20, "START");
 +            }
-+#else
-             print_text_centered(60, 38, "PRESS");
-             print_text_centered(60, 20, "START");
  #endif
-+#endif
          }
      }
- }
 --- a/src/game/level_info.c
 +++ b/src/game/level_info.c
-@@ -9,6 +9,10 @@
+@@ -9,6 +9,8 @@
  #include "level_table.h"
  #include "save_file.h"
  #include "types.h"
 +#include "game/cn_font.h"
-+#if defined(SM64COOPDX_CN_TEXT)
 +#include "game/cn_unicode.h"
-+#endif
  #include "pc/lua/utils/smlua_level_utils.h"
  #include "pc/lua/utils/smlua_text_utils.h"
  
-@@ -136,6 +140,7 @@
+@@ -136,6 +138,7 @@
      SM64_CHAR(">",   0x53, false), // right arrow
      SM64_CHAR("$",   0xF9, true ), // coin
      SM64_CHAR("★",   0xFA, true ), // star filled
@@ -58,7 +45,7 @@
      SM64_CHAR("@",   0xFA, true ), // star filled (both ★ and @ match 0xFA)
      SM64_CHAR("*",   0xFB, true ), // multiply
      SM64_CHAR("•",   0xFC, false), // interpunct (unused)
-@@ -162,6 +167,20 @@
+@@ -162,6 +165,20 @@
      return strAscii + 1;
  }
  
@@ -79,21 +66,14 @@
  static char *sm64_to_ascii_char(char *strAscii, u8 c) {
      for (u32 i = 0; i < ARRAY_COUNT(sSm64CharMap); ++i) {
          const struct Sm64Char *ch = &sSm64CharMap[i];
-@@ -174,13 +193,32 @@
+@@ -174,13 +191,25 @@
      return strAscii + 1;
  }
  
 +// One font byte -> its text, terminated. The mapping without the policy.
 +//
-+// cn_unicode.c decodes the *bytes of a cartridge string*, not an engine string,
-+// so it must not go through convert_string_sm64_to_ascii(): that one now asks
-+// cn_is_cn_string() whether the buffer is Chinese, and the answer is computed
-+// by walking back through cn_label_get() -> cn_ique_to_utf8() -> here. The
-+// first UI label that got drawn blew the stack (SI_KERNEL SEGV, 2026-11-14).
-+// It is also simply cheaper: one table scan per byte instead of the four
-+// pointer-range scans the "is it CN?" test does.
-+//
-+// `out` must hold at least SM64_TO_ASCII_MAX_CHAR_SIZE + 1 bytes.
++// 该函数只查一次字符表；经 convert_string_sm64_to_ascii() 会触发 CN 字符串判定递归。
++// out 至少容纳 SM64_TO_ASCII_MAX_CHAR_SIZE + 1 字节。
 +char *sm64_char_to_ascii(char *out, u8 c) {
 +    *sm64_to_ascii_char(out, c) = '\0';
 +    return out;
@@ -113,22 +93,12 @@
          if (!str64) {
              return NULL;
          }
-@@ -194,6 +232,22 @@
+@@ -194,6 +223,12 @@
      }
      *(str64End++) = 0xFF;
  
-+    // Terminate a caller-supplied scratch buffer past the end of the string.
-+    //
-+    // The name helpers below pass a `static` buffer that survives between calls,
-+    // and only the string itself plus one terminator gets written. A renderer
-+    // that walks past the 0xFF -- or a caller that reads the tail -- would then
-+    // see the *previous*, longer name's leftovers; that is how one line of
-+    // act-select text ended up showing several course names at once, clipped at
-+    // both screen edges.
-+    //
-+    // Only done for buffers we allocated ourselves: growing someone else's
-+    // buffer past what they sized is not ours to do (and for a heap buffer the
-+    // realloc below would then account for the padding).
++    // 调用方的 static 缓冲区会跨调用保留内容；追加 0xFF 防止尾部残留旧字符串。
++    // 只对本函数分配的缓冲区扩展容量。
 +    if (!shouldResizeString && capacity > (size_t) (str64End - str64) + 1) {
 +        *(str64End++) = 0xFF;
 +    }
@@ -136,55 +106,20 @@
      // resize string if it was allocated by this function
      if (shouldResizeString) {
          u8 *resizedStr64 = realloc(str64, (size_t) (str64End - str64));
-@@ -211,9 +265,60 @@
+@@ -211,9 +246,25 @@
      return (size_t) (str64 - str64Begin);
  }
  
-+// True when `str64` is one of the compiled-in CN buffers rather than a
-+// vanilla ROM string.
-+//
-+// This has to be a *pointer* test, not a "the pack is on" test: these helpers
-+// also serve legitimately-vanilla strings while the CN pack is active (the
-+// "*_original" mirror tables, the synthetic castle/ending names, Lua overrides),
-+// and those must keep round-tripping through ASCII as before.
-+//
-+// Why it matters: convert_string_sm64_to_ascii() decodes strictly one byte at a
-+// time and only looks for a 0xFF terminator. A CN buffer is two-byte tokens
-+// terminated by 0xFF 0xFF, so feeding it in here mistranslates every lead byte
-+// as if it were a single-byte glyph index. Worse, the callers' `static` scratch
-+// buffers are only overwritten for strlen+1 bytes, so whatever the *previous*
-+// longer name left behind stays queued up behind the terminator -- that is what
-+// made the act select screen paint several course names concatenated on one
-+// line, clipped at both screen edges.
++// 按缓冲区判定中文编码，不依赖文本包开关；原版镜像表和 Lua 覆写仍按 ASCII 处理。
++// 中文缓冲区使用双字节 token，不能交给单字节 ASCII 解码循环。
 +static bool sm64_is_cn_text(const u8 *str64) {
-+#if defined(SM64COOPDX_CN_TEXT)
 +    return cn_is_cn_string(str64);
-+#else
-+    (void) str64;
-+    return false;
-+#endif
 +}
 +
  char *convert_string_sm64_to_ascii(char *strAscii, const u8 *str64) {
      if (!str64) { return strAscii; }
  
-+    // A CN buffer cannot be expressed as single-byte text. Bail out with an
-+    // empty string rather than emitting mojibake; every in-game caller has a CN
-+    // path that reads the table pointer directly.
-+    //
-+    // It must be an *empty string*, never NULL, when the caller asked us to
-+    // allocate. Returning NULL here used to break every mod that reads
-+    // DialogEntry.text: dialog_table_init() stores this return value straight
-+    // into `dialog->text`, which is exposed to Lua as a string field. With the
-+    // pack on it was NULL for all 170 dialogs, so `dialog.text:gsub(...)` died
-+    // with "attempt to index a nil value (field 'text')" (upstream issue #3,
-+    // Character Select). Rendering was unaffected -- the renderer walks ->str
-+    // -- so the breakage only showed up inside mods.
-+    //
-+    // Since the pack moved to its own dialog table, the US table this converts
-+    // is ASCII in every build and this branch should not be reachable any more.
-+    // Keep it correct anyway: it is the only thing standing between "a mod sees
-+    // an empty string" and "a mod crashes".
++    // 双字节 token 无法表示为单字节文本；Lua 读取 DialogEntry.text 时不能返回 NULL。
 +    if (sm64_is_cn_text(str64)) {
 +        if (strAscii == NULL) {
 +            strAscii = malloc(1);
@@ -197,77 +132,45 @@
      // allocate string with maximum size
      bool shouldResizeString = false;
      if (!strAscii) {
-@@ -361,7 +466,18 @@
+@@ -361,7 +412,8 @@
  
      else if (!hasCustomName) {
          if (courseNum >= COURSE_MIN && courseNum < COURSE_MAX) {
 -            void **courseNameTbl = get_course_name_table();
-+            // Always read the *_original mirror, never the live table.
-+            //
-+            // This function's contract is single-byte ASCII, and when the CN
-+            // pack is on apply_cn_text_pack() has repointed the live course
-+            // table at two-byte CN token buffers. Feeding one of those to
-+            // convert_string_sm64_to_ascii() hits its deliberate "a CN buffer
-+            // cannot be expressed as ASCII" guard, which returns an EMPTY
-+            // string -- so every Lua get_level_name()/get_level_name_ascii()
-+            // call (and the DJUI player list / "entered course" popups) showed
-+            // blank names. The in-game Chinese displays do not use this helper;
-+            // they read the CN table directly through ingame_menu_get_*_name().
++            // 活动表可能已切换到双字节 CN token；ASCII/Lua 名称读取原版镜像表。
 +            void **courseNameTbl = get_course_name_table_original();
              const u8 *courseName = segmented_to_virtual(courseNameTbl[courseNum - COURSE_BOB]);
              convert_string_sm64_to_ascii(output, courseName + 3);
              charCase = MIN(charCase, 0); // Don't need to capitalize vanilla course names
-@@ -407,6 +523,33 @@
+@@ -407,6 +459,14 @@
      static u8 output[256];
      char levelName[256];
      snprintf(levelName, 256, " %d %s", courseNum, get_level_name_ascii(courseNum, levelNum, areaIndex, charCase));
-+#if defined(SM64COOPDX_CN_TEXT)
-+    // A romhack's own level name is UTF-8: level_register()'s fullName, and the
-+    // `name.value` copy every smlua_text_utils replacement keeps. The ASCII
-+    // helper above is fine with that -- it only snprintf()s -- but the
-+    // conversion below maps the bytes through the single-byte charmap, so a
-+    // Chinese name reached the pause header and the act selector as garbage.
-+    //
-+    // Build the engine's text format instead (literal UTF-8, 0xFE line breaks,
-+    // 0xFF terminator) and register it, which is exactly what
-+    // cn_text_from_utf8() does for a mod's dialog. The CN renderers then draw
-+    // the hack's own name, in either script, with the same font they use for
-+    // the cartridge's names.
-+    //
-+    // Pure-ASCII names keep the old path byte for byte: vanilla names, an
-+    // English romhack's names and the synthetic castle/ending names must not
-+    // start travelling through the CN walker.
-+    //
-+    // `output` is one buffer serving both encodings, so the registration has to
-+    // be dropped before the ASCII path touches it -- otherwise the next vanilla
-+    // name would be walked as UTF-8.
++    // 模组关卡名是 UTF-8，含多字节字符时使用引擎文本格式注册；
++    // 输出缓冲区在两种编码间复用，写入 ASCII 前先解除注册。
 +    cn_unregister_utf8_string(output);
 +    if (gCnTextPackActive && cn_utf8_has_multibyte(levelName)) {
 +        if (cn_utf8_to_engine(output, (s32) sizeof(output), levelName) >= 0) {
 +            return output;
 +        }
 +    }
-+#endif
      convert_string_ascii_to_sm64(output, levelName, false);
      return output;
  }
-@@ -428,7 +571,10 @@
+@@ -428,7 +488,8 @@
      // Main courses: BOB to RR
      else if (COURSE_IS_MAIN_COURSE(courseNum)) {
          if (starIndex >= 0 && starIndex < MAX_ACTS) {
 -            void **actNameTable = get_act_name_table();
-+            // Same reasoning as get_level_name_ascii(): the live act table is
-+            // CN-swapped while the pack is on, and a CN buffer converts to an
-+            // empty ASCII string. Keep the Lua/DJUI side on the vanilla mirror.
++            // 活动表可能已切换到双字节 CN token；ASCII/Lua 名称读取原版镜像表。
 +            void **actNameTable = get_act_name_table_original();
              const u8 *starName = segmented_to_virtual(actNameTable[(courseNum - COURSE_BOB) * MAX_ACTS + starIndex]);
              convert_string_sm64_to_ascii(output, starName);
              charCase = MIN(charCase, 0); // Don't need to capitalize vanilla act names
-@@ -473,6 +619,17 @@
+@@ -473,6 +534,15 @@
  const u8 *get_star_name_sm64(s16 courseNum, s16 starNum, s16 charCase) {
      static u8 output[256];
      const char *starName = get_star_name_ascii(courseNum, starNum, charCase);
-+#if defined(SM64COOPDX_CN_TEXT)
 +    // Same rule as get_level_name_sm64(): a mod's act name is UTF-8, and the
 +    // vanilla conversion would destroy it. This is the star name shown in the
 +    // pause header, on the act selector and on the star-get screen.
@@ -277,7 +180,6 @@
 +            return output;
 +        }
 +    }
-+#endif
      convert_string_ascii_to_sm64(output, starName, true);
      return output;
  }
@@ -315,17 +217,19 @@
  #include "obj_behaviors.h"
  #include "object_helpers.h"
  #include "save_file.h"
-@@ -1890,6 +1891,14 @@
+@@ -49,6 +50,7 @@
+ #include "pc/lua/smlua_hooks.h"
+ #include "pc/mods/mods.h"
+ #include "pc/nametags.h"
++#include "pc/iquedx/iquedx.h"
+ 
+ #include "game/screen_transition.h"
+ 
+@@ -1890,6 +1892,8 @@
      }
      smlua_call_event_hooks(HOOK_ON_LEVEL_INIT, sWarpDest.type, sWarpDest.levelNum, sWarpDest.areaIdx, sWarpDest.nodeId, sWarpDest.arg);
  
-+#if defined(SM64COOPDX_CN_TEXT)
-+    // The only place the Chinese text tables are swapped: entering a level (or
-+    // a room within it) is when the player expects the text to change. Flipping
-+    // the settings checkbox in the pause menu no longer repaints the dialog
-+    // that is currently open.
-+    chinese_text_pack_on_level_load();
-+#endif
++    iquedx_on_level_init();
 +
      // clear texture 1 on level init -- can linger and corrupt textures otherwise
      extern u8 gGfxPcResetTex1;
@@ -340,11 +244,10 @@
  #include "game/rendering_graph_node.h"
  
  /**
-@@ -445,6 +446,29 @@
+@@ -445,6 +446,27 @@
  
      for (i = 0; i < sTextLabelsCount; i++) {
          for (j = 0; j < sTextLabels[i]->length; j++) {
-+#if defined(SM64COOPDX_CN_TEXT)
 +            // iQue pseudo-glyphs: bytes >= 0xA0 that are not plain font cells.
 +            // 0xB0 ("按") is a 2x2 block of coloured HUD cells, so
 +            // char_to_glyph_index() returns GLYPH_SPACE for it and the vanilla
@@ -366,52 +269,34 @@
 +                cn_draw_hud_pseudo(anchor - 16, topY, 0xB0);
 +                continue;
 +            }
-+#endif
              glyphIndex = char_to_glyph_index(sTextLabels[i]->buffer[j]);
  
              if (glyphIndex != GLYPH_SPACE) {
 --- a/src/game/segment2.h
 +++ b/src/game/segment2.h
-@@ -9,6 +9,20 @@
+@@ -9,6 +9,10 @@
  extern u8* seg2_course_name_table_original[];
  extern u8* seg2_act_name_table[];
  extern u8* seg2_act_name_table_original[];
 +
-+#if defined(SM64COOPDX_CN_TEXT)
-+// Non-zero when the Chinese (iQue) text pack is the active source for the
-+// in-game dialog and course/act name tables. Set from configChineseText.
++// Non-zero while the iQue pack owns the dialog and name tables.
 +extern u8 gCnTextPackActive;
-+// Repoint every dialog entry and course/act name slot at the active pack.
 +void apply_cn_text_pack(void);
-+// Runtime switch used by the MISC settings checkbox. Records the choice and
-+// swaps the localised textures; the text tables are swapped at level load.
-+void chinese_text_pack_set_active(bool active);
-+// Swap the dialog / course / act tables according to the current choice.
-+// Called from level_init() -- the only place the tables change.
-+void chinese_text_pack_on_level_load(void);
-+#endif
  extern const Gfx dl_rgba16_text_begin[];
  extern const Gfx dl_rgba16_text_end[];
  extern const Gfx dl_ia_text_begin[];
 --- a/text/define_courses.inc.c
 +++ b/text/define_courses.inc.c
-@@ -1,3 +1,29 @@
-+// Course-name table.
+@@ -1,3 +1,22 @@
++// Course-name tables use the vanilla ROM buffers plus iQue names loaded by
++// src/game/cn_rom_assets.c:
 +//
-+// The Chinese (iQue) names used to be compiled in here, one array per slot
-+// (text/cn_courses_cn.inc.c). They are read out of the player's own 神游 dump
-+// at startup now -- see src/game/cn_rom_assets.c -- so this file defines only
-+// the vanilla ROM-backed buffers and the three pointer tables built from them:
++//   seg2_course_name_table   active table, overlaid by apply_cn_text_pack()
++//   cn_course_name_vanilla   pointers restored when the pack is off
++//   COURSE_TABLE_original    untouched pointers for Lua and restore paths
 +//
-+//   seg2_course_name_table   live table; apply_cn_text_pack() overlays the
-+//                            loader's names on top of these when the pack is on
-+//   cn_course_name_vanilla   the "off" side of that switch
-+//   COURSE_TABLE_original    untouched list, for Lua and the restore paths
-+//
-+// Initialising the live table with the vanilla buffers (rather than the CN
-+// pointers, as the compiled-in version did) costs nothing -- apply_cn_text_pack()
-+// runs before anything draws -- and it makes the "no rom" case fall out for
-+// free: the loader returns NULL, the slot keeps its English string.
++// Initialising the active table with vanilla pointers keeps missing or
++// unavailable iQue resources on the English text.
 +
 +// Every table below re-defines the same three macros; undef them first so the
 +// preprocessor does not warn about a non-identical redefinition.
@@ -425,14 +310,13 @@
  #define COURSE_ACTS(id, name, a,b,c,d,e,f) \
      static u8 GLUE2(COURSE_TABLE, _ ## id)[name] = { 0xFF };
  
-@@ -15,16 +41,30 @@
+@@ -15,16 +34,28 @@
  #undef SECRET_STAR
  #undef CASTLE_SECRET_STARS
  
 -#define COURSE_ACTS(id, name, a,b,c,d,e,f) GLUE2(COURSE_TABLE, _ ## id),
 -#define SECRET_STAR(id, name) GLUE2(COURSE_TABLE, _ ## id),
 -#define CASTLE_SECRET_STARS(str) GLUE2(COURSE_TABLE, _castle_secret_stars),
-+// Active table: starts on the vanilla ROM buffers in every build.
 +// Non-const so apply_cn_text_pack() can repoint each course slot.
 +#define COURSE_ACTS(id, name, a,b,c,d,e,f) (u8 *)(void *)GLUE2(COURSE_TABLE, _ ## id),
 +#define SECRET_STAR(id, name) (u8 *)(void *)GLUE2(COURSE_TABLE, _ ## id),
@@ -445,8 +329,7 @@
  };
  
 -const u8* GLUE2(COURSE_TABLE, _original)[] = {
-+// Vanilla mirror: the "off" side of the switch (a no-op distinction in
-+// non-CN builds, where it aliases the same buffers).
++// Vanilla mirror restored when the pack is off.
 +#undef COURSE_ACTS
 +#undef SECRET_STAR
 +#undef CASTLE_SECRET_STARS
@@ -461,7 +344,7 @@
  #include "courses.h"
      NULL
  };
-@@ -33,3 +73,16 @@
+@@ -33,3 +64,16 @@
  #undef SECRET_STAR
  #undef CASTLE_SECRET_STARS
  
@@ -480,114 +363,61 @@
 +#undef CASTLE_SECRET_STARS
 --- a/text/define_text.inc.c
 +++ b/text/define_text.inc.c
-@@ -1,12 +1,58 @@
+@@ -1,12 +1,27 @@
  // == dialog ==
  // (defines en_dialog_table etc.)
  
-+#if defined(SM64COOPDX_CN_TEXT)
-+// Simplified-Chinese (iQue) text pack.
++// iQue dialog strings are loaded by src/game/cn_rom_assets.c and exposed
++// through cn_dialog_<id> / cn_dialog_lines_<id> accessors. These are runtime
++// expressions, so they cannot be used in static initialisers.
 +//
-+// The dialog strings are NOT compiled in any more: they are read out of the
-+// player's own 神游 rom at startup (src/game/cn_rom_assets.c). What
-+// text/cn_dialogs_cn.inc.c defines now is a pair of macros per dialog --
-+// cn_dialog_<id> and cn_dialog_lines_<id> -- that both forward to the loader.
-+// Keeping the same names means apply_cn_text_pack() and every consumer below
-+// are unchanged.
-+//
-+// Consequence: these are *expressions*, not array objects, so they cannot
-+// appear in a static initialiser. Anything that used to bake them in (the
-+// registry below, dialog_entry_orig_<id>'s initial value) now starts from the
-+// vanilla buffer and is repointed once at startup.
-+// Declared rather than included on purpose: this file is textconv'd and then
-+// #included from segment2.c, and pulling in game/cn_rom_assets.h there drags
-+// types.h in at a point where the surrounding headers are already half done --
-+// it collides with stddef/pthread and fails to compile. Two prototypes are
-+// cheaper than reworking the text pipeline.
++// This file is textconv'd and included from segment2.c. Declare the two
++// accessors locally because including cn_rom_assets.h here breaks header order.
 +extern const u8 *cn_rom_dialog_str(u32 index);
 +extern u32 cn_rom_dialog_lines(u32 index);
 +#include "text/cn_dialogs_cn.inc.c"
 +
 +// Vanilla ROM-backed text buffers (filled by dialog_assets.inc.c below).
-+#define DEFINE_DIALOG(id, _1, _2, _3, _4, _len) \
-+    static u8 dialog_text_ ## id[_len] = { 0xFF };
-+#else
  #define DEFINE_DIALOG(id, _1, _2, _3, _4, _len) \
      static u8 dialog_text_ ## id[_len] = { 0xFF };
-+#endif
- 
+-
  #include "dialogs.h"
  
  #undef DEFINE_DIALOG
-+
-+#if defined(SM64COOPDX_CN_TEXT)
-+// The iQue dialog strings are no longer compiled in: they are read from the
-+// player's cartridge and converted to UTF-8 by src/game/cn_rom_assets.c.
-+#endif
 +
 +#undef DEFINE_DIALOG
 +
-+#if defined(SM64COOPDX_CN_TEXT)
-+// The "original" entry is vanilla in every build now: the iQue strings live in
-+// their own table (src/pc/dialog_table.c) so a mod's replacement can never
-+// collide with them, and this one is what the Lua text layer calls
-+// "unmodified". Nothing repoints it at runtime any more, hence `const`.
-+//
-+// .str points at the ROM-backed vanilla buffer rather than NULL: if anything
-+// ever reads a dialog entry before the pack has been applied, drawing English
-+// is a bad outcome, but dereferencing NULL is a crash.
-+#endif
++// Keep the original entries on ROM-backed buffers so reads before
++// apply_cn_text_pack() remain valid.
  #define DEFINE_DIALOG(id, unused, linesPerBox, leftOffset, width, _) \
      static const struct DialogEntry dialog_entry_orig_ ## id = { \
          unused, linesPerBox, leftOffset, width, dialog_text_ ## id, NULL, false \
-@@ -15,6 +61,12 @@
+@@ -15,6 +30,10 @@
  #include "dialogs.h"
  
  #undef DEFINE_DIALOG
 +
-+#if defined(SM64COOPDX_CN_TEXT)
 +// Non-zero while the Chinese (iQue) pack supplies the dialog / course / act
-+// text. Set from configChineseText before the tables are first used.
++// text. iquedx_session_init() sets it before the tables are first used.
 +u8 gCnTextPackActive = 1;
-+#endif
  #define DEFINE_DIALOG(id, _1, _2, _3, _4, _5) &dialog_entry_orig_ ## id,
  
  const struct DialogEntry *const seg2_dialog_original[] = {
-@@ -35,6 +87,11 @@
+@@ -35,6 +54,8 @@
  // == acts ==
  // (defines en_act_name_table etc.)
  
-+#if defined(SM64COOPDX_CN_TEXT)
-+// CN mode emits ROM-backed vanilla buffers alongside the CN data so
-+// apply_cn_text_pack() can switch the act-name table at runtime. The macro
-+// args are strings in the CN course source, so the CN path must not use them
-+// as array bounds.
++// Emit ROM-backed vanilla buffers so apply_cn_text_pack() can switch the
++// act-name table at runtime.
  #define COURSE_ACTS(id, name, a,b,c,d,e,f) \
      static u8 act_name_ ## id ## _1[a] = { 0xFF }; \
      static u8 act_name_ ## id ## _2[b] = { 0xFF }; \
-@@ -42,6 +99,15 @@
-     static u8 act_name_ ## id ## _4[d] = { 0xFF }; \
-     static u8 act_name_ ## id ## _5[e] = { 0xFF }; \
-     static u8 act_name_ ## id ## _6[f] = { 0xFF };
-+#else
-+#define COURSE_ACTS(id, name, a,b,c,d,e,f) \
-+    static u8 act_name_ ## id ## _1[a] = { 0xFF }; \
-+    static u8 act_name_ ## id ## _2[b] = { 0xFF }; \
-+    static u8 act_name_ ## id ## _3[c] = { 0xFF }; \
-+    static u8 act_name_ ## id ## _4[d] = { 0xFF }; \
-+    static u8 act_name_ ## id ## _5[e] = { 0xFF }; \
-+    static u8 act_name_ ## id ## _6[f] = { 0xFF };
-+#endif
- 
- #define SECRET_STAR(id, name)
- #define CASTLE_SECRET_STARS(str)
-@@ -55,20 +121,177 @@
+@@ -55,20 +76,163 @@
  #undef COURSE_ACTS
  #undef EXTRA_TEXT
  
-+// The CN act names are no longer compiled in: they are read out of the player's
-+// rom at startup (src/game/cn_rom_assets.c) and overlaid by
-+// apply_cn_text_pack(). Both modes therefore build this table the same way --
-+// from the ROM-backed vanilla buffers -- which is also what a missing rom shows.
++// The active table starts with vanilla names and is overlaid by
++// apply_cn_text_pack().
  #define COURSE_ACTS(id, name, a,b,c,d,e,f) \
 -    act_name_ ## id ## _1, act_name_ ## id ## _2, act_name_ ## id ## _3, \
 -    act_name_ ## id ## _4, act_name_ ## id ## _5, act_name_ ## id ## _6,
@@ -602,24 +432,16 @@
 +#include "courses.h"
 +    NULL
 +};
- 
--const u8* seg2_act_name_table[] = {
-+// Vanilla (ROM-backed) mirror: the "off" side of the switch. In non-CN builds
-+// this is identical to seg2_act_name_table.
-+//
-+// The redefinition below is load-bearing, not redundant with the one above:
-+// both tables expand the *same* courses.h, so apply_cn_text_pack() needs a
-+// second, independent list of the vanilla pointers to restore when the pack is
-+// switched off. (Up to the runtime-loading change the active table started on
-+// the CN pointers and this list was the only place the vanilla ones survived;
-+// now the two are byte-identical, and the list is simply the restore list.)
++
++// Independent vanilla pointer list used when the pack is off.
 +#undef COURSE_ACTS
 +#undef EXTRA_TEXT
 +#define COURSE_ACTS(id, name, a,b,c,d,e,f) \
 +    (u8 *)(void *)act_name_ ## id ## _1, (u8 *)(void *)act_name_ ## id ## _2, (u8 *)(void *)act_name_ ## id ## _3, \
 +    (u8 *)(void *)act_name_ ## id ## _4, (u8 *)(void *)act_name_ ## id ## _5, (u8 *)(void *)act_name_ ## id ## _6,
 +#define EXTRA_TEXT(id, str) (const u8 *)(void *)extra_text_ ## id,
-+
+ 
+-const u8* seg2_act_name_table[] = {
 +const u8 *const cn_act_name_vanilla[] = {
  #include "courses.h"
      NULL
@@ -643,13 +465,10 @@
 +#undef COURSE_ACTS
 +#undef EXTRA_TEXT
 +
-+// Vanilla / CN text is compiled in for both packs; the ROM loads below only
-+// fill the vanilla buffers, so they must always be emitted in CN builds too.
-+// act_name_<id>_N and the sized course-name placeholders exist in both modes.
++// ROM assets fill the vanilla buffers declared above.
  #include "dialog_assets.inc.c"
  #include "courses_assets.inc.c"
 +
-+#if defined(SM64COOPDX_CN_TEXT)
 +// Repoint the active dialog entries and course/act name slots at the pack
 +// selected by gCnTextPackActive. Safe to call repeatedly.
 +//
@@ -761,4 +580,3 @@
 +        dialog_table_apply_cn(gCnTextPackActive && cn_rom_assets_ready());
 +    }
 +}
-+#endif

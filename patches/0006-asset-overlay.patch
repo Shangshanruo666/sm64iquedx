@@ -8,25 +8,17 @@
  #include "game/hud.h"
  #include "game/rendering_graph_node.h"
  #include "game/first_person_cam.h"
-@@ -767,7 +768,16 @@
+@@ -767,7 +768,8 @@
      // translate position
      djui_hud_create_interp_gfx(interp, INTERP_HUD_TRANSLATION);
      f32 translatedX = x;
 -    f32 translatedY = y;
-+    // One texture in the game is drawn out of place by its own artwork: iQue
-+    // redrew the power meter with the gauge socket four texels lower inside the
-+    // same 32x64 cell, and moved the matching vertices with it. The vanilla
-+    // display list replays those vertices, but anything drawn through here --
-+    // the Lua `hud_render_power_meter` binding, and any mod that rebuilds the
-+    // widget out of `texture_power_meter_*` -- works from US offsets and would
-+    // leave the socket's dark rim showing under the wheel. Correcting it on the
-+    // texture rather than at each call site covers callers that do not exist
-+    // yet; for every other texture this is a no-op.
++    // 神游能量表轮盘在 32x64 纹理单元内下移四个 texel；其它纹理返回 0。
 +    f32 translatedY = y + cn_tex_gauge_texture_dy(texture, scaleH);
      djui_hud_position_translate(&translatedX, &translatedY);
      create_dl_translation_matrix(DJUI_MTX_PUSH, translatedX, translatedY, gDjuiHudUtilsZ);
  
-@@ -799,6 +809,11 @@
+@@ -799,6 +801,11 @@
  static void djui_hud_render_texture_tile_raw(const Texture* texture, u32 width, u32 height, u8 fmt, u8 siz, f32 x, f32 y, f32 scaleW, f32 scaleH, u32 tileX, u32 tileY, u32 tileW, u32 tileH, struct InterpHud *interp) {
      if (!texture) { return; }
  
@@ -38,7 +30,7 @@
      gDjuiHudUtilsZ += 0.001f;
      if (width != 0) { scaleW *= (f32) tileW / (f32) width; }
      if (height != 0) { scaleH *= (f32) tileH / (f32) height; }
-@@ -806,7 +821,7 @@
+@@ -806,7 +813,7 @@
      // translate position
      djui_hud_create_interp_gfx(interp, INTERP_HUD_TRANSLATION);
      f32 translatedX = x;
@@ -47,7 +39,7 @@
      djui_hud_position_translate(&translatedX, &translatedY);
      create_dl_translation_matrix(DJUI_MTX_PUSH, translatedX, translatedY, gDjuiHudUtilsZ);
  
-@@ -852,9 +867,15 @@
+@@ -852,9 +859,15 @@
      struct InterpHud *interp = djui_hud_create_interp();
      if (interp) {
          interp->posX.prev = prevX;
@@ -65,7 +57,7 @@
          interp->scaleX.prev = prevScaleW;
          interp->scaleY.prev = prevScaleH;
          interp->scaleX.curr = scaleW;
-@@ -869,6 +890,11 @@
+@@ -869,6 +882,11 @@
  void djui_hud_render_texture_tile_interpolated(struct TextureInfo* texInfo, f32 prevX, f32 prevY, f32 prevScaleW, f32 prevScaleH, f32 x, f32 y, f32 scaleW, f32 scaleH, u32 tileX, u32 tileY, u32 tileW, u32 tileH) {
      if (!texInfo) { return; }
  
@@ -77,7 +69,7 @@
      // apply scale correction for tiles
      if (texInfo->width != 0) {
          scaleW *= ((f32)tileW / (f32)texInfo->width);
-@@ -882,9 +908,9 @@
+@@ -882,9 +900,9 @@
      struct InterpHud *interp = djui_hud_create_interp();
      if (interp) {
          interp->posX.prev = prevX;

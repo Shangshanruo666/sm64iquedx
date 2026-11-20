@@ -1,19 +1,12 @@
 #!/bin/sh
-# 给目标树里的 lang/*.ini 补上「中文字库」开关所需的字符串。幂等，可重复跑。
+# 给目标树里的 lang/*.ini 补上中文语言条目，重复执行无改动。
 #
 #   scripts/add_lang_strings.sh <上游根目录> [--check]
 #
-# 为什么是脚本而不是补丁：
-#   PC、原版 Android、汉化版 Android 各有自己的一份 lang/，行号与自带条目都
-#   不同（汉化版已经自带 Chinese = "Chinese (中文)"）。为它们各生成一份 ini
-#   补丁，补丁数会涨上去，上游动一行又要全部重生成。这里改成「按键插入」：
-#   锚点存在就插在锚点后，键已存在就跳过，所以同一份脚本对四套上游都成立。
+# 各上游的 lang/ 行号与自带条目不同，按锚点插入可共用同一份脚本。
 #
-# 插入的两条：
-#   1. [MISC] 段内，紧跟 DISABLE_POPUPS：
-#        CHINESE_TEXT_PACK          设置界面里的复选框标题
-#        （开关不可用时它是灰的，就只是灰的——不再配一行说明文字）
-#   2. [LANGUAGE] 段内，紧跟 Spanish：
+# 插入一条：
+#   [LANGUAGE] 段内，紧跟 Spanish：
 #        Chinese = "..."            语言列表里的中文条目
 #      汉化版上游已有这条，脚本自动跳过。
 set -eu
@@ -81,7 +74,7 @@ insert_after() {
     changed=$((changed + 1))
 }
 
-# 只有这两份 ini 有对应文案。别的语言文件按上游原样留着。
+# 只在这两份 ini 的 [LANGUAGE] 段插入条目。其它语言文件按上游原样留着。
 for ini in "$target/lang/English.ini" "$target/lang/Chinese.ini"; do
     if [ ! -f "$ini" ]; then
         echo "  跳过（不存在）$ini"
@@ -89,16 +82,13 @@ for ini in "$target/lang/English.ini" "$target/lang/Chinese.ini"; do
     fi
     case "$(basename "$ini")" in
         English.ini)
-            pack='CHINESE_TEXT_PACK = "Chinese Text Pack (iQue)"'
             name='Chinese = "Chinese (中文)"'
             ;;
         Chinese.ini)
-            pack='CHINESE_TEXT_PACK = "中文字库（神游）"'
             name='Chinese = "中文"'
             ;;
         *) continue ;;
     esac
-    insert_after "$ini" DISABLE_POPUPS "$pack" CHINESE_TEXT_PACK
     insert_after "$ini" "Spanish " "$name" Chinese
 done
 

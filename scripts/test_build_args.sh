@@ -1,16 +1,14 @@
 #!/bin/sh
-# install.sh 参数传递自测（本地工具，CI 不跑）。
+# scripts/build.sh 参数传递自测（本地工具，CI 不跑）。
 #
-#   sh scripts/test_install_args.sh
+#   sh scripts/test_build_args.sh
 #
 # 三组用例，全部离线（用桩替换 git / make / gradle，不克隆、不编译）：
 #   A. 解析：用 --print-config 断言每个开关/路径/版本落到哪个变量
 #   B. 错误路径：缺值、值像选项、非法值、未知参数都必须非 0 退出
 #   C. 传播：参数是否真的传到 apply_patches.sh 与成品目录
 #
-# 退出码 0 = 全过。**只在本机手动跑**：流水线里不插离线测试（见 build.yml 顶部
-# 注释），所以改了 install.sh 的参数表之后要自己记得跑一遍，否则选项没接上的
-# 症状会变成「CI 编出来的是另一套配置」。
+# 退出码 0 = 全过。流水线不执行离线脚本测试；改动 build.sh 参数表后在本机执行。
 set -u
 
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -22,17 +20,14 @@ fail=0
 ok()  { pass=$((pass + 1)); printf '  \033[32mok\033[0m   %s\n' "$*"; }
 no()  { fail=$((fail + 1)); printf '  \033[31mFAIL\033[0m %s\n' "$*"; }
 
-# macOS 自带没有 timeout(1)（要 brew 装 coreutils 才是 gtimeout），
-# 找不到就直接跑：这里所有用例都是本地的短命令，超时保护只是保险。
+# macOS 默认没有 timeout(1)，gtimeout 由 coreutils 提供；用例均为本地短命令。
 TMO=$(command -v timeout 2>/dev/null || command -v gtimeout 2>/dev/null || true)
 tmo() {
     t_secs=$1; shift
     if [ -n "$TMO" ]; then "$TMO" "$t_secs" "$@"; else "$@"; fi
 }
 
-# MSYS2 默认以 noacl 挂载：chmod 是空操作，一个没有扩展名的文件永远
-# 不被当成可执行（`[ -x foo ]` 恒假）。Windows 上「有没有 x 位」本来就没意义，
-# 所以断言文件存在就够了；Linux/macOS 上仍然要真的可执行。
+# MSYS2 以 noacl 挂载时 chmod 不改变可执行位，Windows 上只断言文件存在。
 is_exe() {
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*) [ -f "$1" ] ;;
@@ -48,7 +43,7 @@ expect_var() {
     e_key=$3
     e_want=$4
     # shellcheck disable=SC2086
-    e_got=$(cd "$repo" && sh install.sh $e_args -n 2>/dev/null | sed -n "s/^$e_key=//p" | head -n 1)
+    e_got=$(cd "$repo" && sh scripts/build.sh $e_args -n 2>/dev/null | sed -n "s/^$e_key=//p" | head -n 1)
     if [ "$e_got" = "$e_want" ]; then
         ok "${e_name}：$e_key=$e_got"
     else
@@ -63,7 +58,7 @@ expect_die() {
     d_msg=$2
     d_args=$3
     # shellcheck disable=SC2086
-    d_out=$(cd "$repo" && tmo 20 sh install.sh $d_args 2>&1)
+    d_out=$(cd "$repo" && tmo 20 sh scripts/build.sh $d_args 2>&1)
     d_rc=$?
     d_line=$(printf '%s\n' "$d_out" | head -n 1)
     if [ "$d_rc" -ne 0 ] && printf '%s\n' "$d_out" | grep -qF -e "$d_msg"; then
@@ -75,8 +70,7 @@ expect_die() {
 
 say_section() { printf '\n== %s\n' "$*"; }
 
-# 上游地址不写死：这里的目的是验证「哪个开关选哪个上游」，不是校验 URL 内容。
-# 写死过一次 cn-repo 的地址，upstream.txt 改了拼写之后自测就假失败。
+# 上游地址从 upstream.txt 读取。
 uv() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$repo/upstream.txt" | head -n 1 | tr -d '\r'; }
 
 say_section "A. 参数解析（--print-config）"
@@ -163,10 +157,7 @@ esac
 exit 0
 STUB
 
-# 桩 make：只造出运行期文件。
-# Windows 上真实产物是 sm64coopdx.exe，`-p all` 会接着打安装向导，而 mkexe.sh
-# 要求 dist 里有 sm64coopdx.exe —— 桩里也必须造出同名文件，否则 Windows 上
-# 自测会在「打包 Windows 安装向导」阶段失败（那是桩不对，不是包不对）。
+# 桩 make 生成运行期文件；mkexe.sh 在 Windows 上需要 sm64coopdx.exe。
 cat > "$S/bin/make" <<'STUB'
 #!/bin/sh
 b=build/us_pc
@@ -182,8 +173,7 @@ case "$(uname -s)" in
 esac
 STUB
 cp "$S/bin/make" "$S/bin/gmake"
-# 桩 makepkg / dpkg-deb / rpmbuild：让 -p all 的三条分支在任何机器上都走同一条路径
-# （不能指望宿主机有没有装它们：CI 的 ubuntu 一定有 dpkg-deb，本地 Arch 一定没有）
+# 桩打包工具让 -p all 在不同宿主机上走同一条路径。
 cat > "$S/bin/makepkg" <<'STUB'
 #!/bin/sh
 echo "[stub makepkg] $*"
@@ -207,13 +197,13 @@ STUB
 chmod +x "$S/bin/git" "$S/bin/make" "$S/bin/gmake" \
          "$S/bin/makepkg" "$S/bin/dpkg-deb" "$S/bin/rpmbuild" "$S/bin/zip"
 
-# 桩仓库：install.sh + upstream.txt + 记录型 apply_patches.sh + 打包脚本桩
-# 打包脚本桩是必需的：-p all 会去 sh platform/<x>/mk*.sh，缺了它 sh 直接 exit 2，
-# 于是「缺工具只警告」的用例会因为「脚本不存在」而假失败。
+# 桩仓库包含 scripts/build.sh、upstream.txt、记录型 apply_patches.sh 和打包脚本桩。
 mkdir -p "$C/scripts" "$C/patches" "$C/platform/pacman" \
          "$C/platform/DEBIAN" "$C/platform/rpm" "$C/platform/darwin" \
          "$C/platform/portable" "$C/platform/windows"
-cp "$repo/install.sh" "$repo/upstream.txt" "$C/"
+mkdir -p "$C/scripts"
+cp "$repo/scripts/build.sh" "$C/scripts/build.sh"
+cp "$repo/upstream.txt" "$C/upstream.txt"
 cat > "$C/scripts/apply_patches.sh" <<'STUB'
 #!/bin/sh
 printf 'ARGS[%s]\n' "$*"
@@ -265,7 +255,7 @@ build_core_path() {
 
 run_tree() {
     # shellcheck disable=SC2086
-    ( cd "$C" && STUB_ROOT="$C" PATH="$S/bin:$PATH" tmo 60 sh ./install.sh "$@" 2>&1 )
+    ( cd "$C" && STUB_ROOT="$C" PATH="$S/bin:$PATH" tmo 60 sh ./scripts/build.sh "$@" 2>&1 )
 }
 
 # C1: PC + 前端补丁 → apply_patches.sh 应收到 pc <目录> --frontend
@@ -316,8 +306,7 @@ printf '%s\n' "$out" | grep -q "还没开始 make" \
     && ok "-po 无产物：提示「还没开始 make」" \
     || no "-po 无产物：提示不对 → $(printf '%s\n' "$out" | tail -n 2 | tr '\n' ' ')"
 
-# C7b: macOS 上 make 把可执行文件 mv 进 .app，build/us_pc/sm64coopdx 根本
-#      不存在。-po 必须认 .app 里的那份，否则 CI 上「编完了却说还没开始 make」。
+# C7b: macOS 的 make 把可执行文件放入 .app，-po 必须识别该路径。
 mkdir -p "$C/appup/build/us_pc/sm64coopdx.app/Contents/MacOS" \
          "$C/appup/build/us_pc/sm64coopdx.app/Contents/Resources/lang"
 printf '#!/bin/sh\necho stub\n' > "$C/appup/build/us_pc/sm64coopdx.app/Contents/MacOS/sm64coopdx"
@@ -338,8 +327,7 @@ printf '%s\n' "$out" | grep -q "路径未指定" \
     && ok "-po 未指定路径：提示「路径未指定」" \
     || no "-po 未指定路径：提示不对 → $(printf '%s\n' "$out" | tail -n 1)"
 
-# C9: -p all 按平台走对应分支。三平台期望不同，必须分开断言，
-#     否则 Windows 上「暂不支持打包」会被当成失败（它本来就是对的）。
+# C9: -p all 按平台执行对应分支，分别断言。
 #     注意不能带 --dist：arch 分支要求成品目录 == <repo>/dist。
 os_kind=other
 case "$(uname -s)" in
@@ -396,11 +384,10 @@ case "$os_kind" in
         ;;
 esac
 
-# C9b: 本机缺 dpkg-deb/rpmbuild/makepkg 时只警告、不中断，rc 仍为 0
-#      PATH 只给「除这三个之外的全部命令」，所以三条分支必须都走「跳过」。
+# C9b: PATH 移除 dpkg-deb/rpmbuild/makepkg 时三条分支只警告，退出码仍为 0。
 if [ "$os_kind" = other ]; then
     build_core_path
-    out=$( cd "$C" && STUB_ROOT="$C" PATH="$S/core" tmo 60 sh ./install.sh -po -p all --path "$C/up" 2>&1 )
+    out=$( cd "$C" && STUB_ROOT="$C" PATH="$S/core" tmo 60 sh ./scripts/build.sh -po -p all --path "$C/up" 2>&1 )
     all_rc=$?
     if [ "$all_rc" -eq 0 ] \
        && printf '%s\n' "$out" | grep -q "跳过 .deb" \
@@ -422,16 +409,13 @@ else
     no "-po -a：rc=${rc_a}，dist=$(ls "$C/dist-po-a" 2>/dev/null | tr '\n' ' ')"
 fi
 
-# C11: 便携 zip 的文件名必须带架构 —— x86_64 与 aarch64 的包同名的话，
-#      下载下来根本分不清该给自己哪台机器用。
+# C11: 便携 zip 文件名包含架构。
 zout=$(PATH="$S/bin:$PATH" sh "$C/platform/portable/mkzip.sh" "$C/dist" 9.9.9 2>&1)
 printf '%s\n' "$zout" | grep -q "9.9.9-[a-z]*-$(uname -m)-portable.zip" \
     && ok "便携 zip：文件名带架构（$(uname -m)）" \
     || no "便携 zip：文件名不对 → $(printf '%s\n' "$zout" | tail -n 1)"
 
-# C12: aarch64 上游把主程序叫 sm64coopdx.arm，收集成品时必须改名成 sm64coopdx
-#      —— 否则 platform/*/mk*.sh 一律报「找不到构建产物」，CI 上 aarch64 就是
-#      这么挂的（-po 的文案显示它找到了 .arm，紧接着打包说没有 sm64coopdx）。
+# C12: aarch64 上游输出 sm64coopdx.arm，收集成品时改名成 sm64coopdx。
 mkdir -p "$C/up-arm/build/us_pc/lang"
 printf 'stub\n' > "$C/up-arm/build/us_pc/sm64coopdx.arm"
 chmod +x "$C/up-arm/build/us_pc/sm64coopdx.arm"
@@ -442,82 +426,7 @@ else
     no "aarch64：改名失败 → $(ls "$C/dist-arm" 2>/dev/null | tr '\n' ' ')"
 fi
 
-# C13: add_cn_config.sh —— configfile.c 的中文配置项从「每上游一份补丁」改成了
-#      插入脚本（旧的 0006 因此删掉），这里守住「插的位置对、且幂等、锚点缺失会报错」。
-#
-# ⚠️ 三处调用统一走一个 awk 包装壳，按 **mawk** 的规则拒绝「-v 的值含裸换行」。
-# 起因：脚本原来用 `awk -v g="$GLOBALS"` 传要插入的多行文本，gawk 照收，
-# Ubuntu 的 /bin/awk（mawk）直接 `awk: newline in string ...` + 退出码 2，
-# 于是 CI 上「插入位置不对（rc=2）」。本机是 gawk，不带这层壳就永远测不出来。
-REAL_AWK=$(command -v awk || echo /usr/bin/awk)
-mkdir -p "$C/mawkish"
-cat > "$C/mawkish/awk" <<'SHIM'
-#!/bin/sh
-prev=
-for a in "$@"; do
-    if [ "$prev" = v ]; then
-        case $a in
-            *'
-'*) printf 'awk: newline in string %s at source line 1\n' "$a" >&2; exit 2 ;;
-        esac
-    fi
-    case $a in
-        -v) prev=v ;;
-        -v?*)
-            case $a in
-                *'
-'*) printf 'awk: newline in string %s at source line 1\n' "$a" >&2; exit 2 ;;
-            esac
-            prev= ;;
-        *) prev= ;;
-    esac
-done
-exec "$REAL_AWK" "$@"
-SHIM
-chmod +x "$C/mawkish/awk"
-cfg_run() { REAL_AWK="$REAL_AWK" PATH="$C/mawkish:$PATH" sh "$repo/scripts/add_cn_config.sh" "$@"; }
-
-cfg=$C/cfgprobe
-mkdir -p "$cfg/src/pc"
-cat > "$cfg/src/pc/configfile.c" <<'CFG'
-char         configLanguage[MAX_CONFIG_STRING]    = "";
-bool         configForce4By3                      = false;
-static const ConfigEntry table[] = {
-    {.name = "force_4by3",                     .type = CONFIG_TYPE_BOOL,   .boolValue   = &configForce4By3},
-};
-CFG
-cp "$cfg/src/pc/configfile.c" "$C/cfgprobe.orig"
-
-cfg_rc_a=0; cfg_run "$cfg" >/dev/null 2>&1 || cfg_rc_a=$?
-if [ "$cfg_rc_a" -eq 0 ] \
-   && [ "$(grep -c 'configChineseText' "$cfg/src/pc/configfile.c")" -eq 2 ] \
-   && [ "$(grep -n 'configLanguage\[MAX_CONFIG_STRING\]' "$cfg/src/pc/configfile.c" | cut -d: -f1)" = 1 ] \
-   && [ "$(grep -n 'configChineseText                    = true' "$cfg/src/pc/configfile.c" | cut -d: -f1)" = 2 ] \
-   && [ "$(grep -n '{.name = "chinese_text"' "$cfg/src/pc/configfile.c" | cut -d: -f1)" = 5 ] \
-   && [ "$(grep -n '{.name = "force_4by3"' "$cfg/src/pc/configfile.c" | cut -d: -f1)" = 6 ]; then
-    ok "add_cn_config：声明插在 configLanguage 之后、表项插在 force_4by3 之前"
-else
-    no "add_cn_config：插入位置不对（rc=${cfg_rc_a}）→ $(sed -n '1,12p' "$cfg/src/pc/configfile.c" | tr '\n' '|')"
-fi
-
-cfg_out=$(cfg_run "$cfg" 2>&1)
-printf '%s\n' "$cfg_out" | grep -q "已齐全" \
-    && ok "add_cn_config：重复执行幂等" \
-    || no "add_cn_config：复跑不幂等 → $cfg_out"
-
-# 只有声明、没有配置表锚点 → 必须报错，不能瞎猜位置
-mkdir -p "$C/cfgnoforce/src/pc"
-printf 'char         configLanguage[MAX_CONFIG_STRING]    = "";\n' > "$C/cfgnoforce/src/pc/configfile.c"
-cfg_rc_b=0
-cfg_run "$C/cfgnoforce" >/dev/null 2>&1 || cfg_rc_b=$?
-[ "$cfg_rc_b" -ne 0 ] \
-    && ok "add_cn_config：锚点缺失时非 0 退出（不猜位置）" \
-    || no "add_cn_config：锚点缺失却返回 0"
-
-# C14: mkexe.sh（Windows 安装向导）。ISCC.exe 只有 Windows 上有，CI 的 Linux/macOS
-#      job 也得能验，所以用桩脚本（${fiscc}，见上）；临时树完整复制了 repo 的形状
-#      （mkexe.sh 按 `$(dirname $0)/../..` 找仓库根），setup.exe 落在临时树里，
-#      不往真仓库扔垃圾。
+# C14: 用 ISCC 桩验证 mkexe.sh；临时树复制仓库的目录形状。
 mkroot=$C/fakerepo
 mkdir -p "$mkroot/platform/windows" "$mkroot/dist"
 cp "$repo/platform/windows/mkexe.sh" "$mkroot/platform/windows/"
@@ -525,7 +434,7 @@ cp "$repo/platform/windows/sm64coopdx-iquedx.iss" "$mkroot/platform/windows/"
 printf 'version = 9.9.9\n' > "$mkroot/upstream.txt"
 printf 'stub\n' > "$mkroot/dist/sm64coopdx.exe"
 
-# 安装脚本的 .iss 必须带 UTF-8 BOM，否则中文界面会按 ANSI 解成乱码
+# .iss 必须带 UTF-8 BOM，Inno Setup 才按 UTF-8 解析中文界面。
 if [ "$(head -c 3 "$repo/platform/windows/sm64coopdx-iquedx.iss" | od -An -tx1 | tr -d ' \n')" = "efbbbf" ]; then
     ok "安装脚本是 UTF-8 带 BOM（Inno Setup 才不会把中文当 ANSI）"
 else
@@ -547,9 +456,7 @@ else
     no "mkexe 参数不对（rc=${mk_rc}）→ $(tr '\n' '|' < "$C/iscc.args" 2>/dev/null)"
 fi
 
-# MSYS2 会把 /D 开头的参数当 POSIX 路径改写（/DMyAppVersion=1.5.1 →
-# D:/MyAppVersion=1.5.1），ISCC 于是报 "You may not specify more than one
-# script filename."。判据：调 ISCC 那一刻 MSYS2_ARG_CONV_EXCL 必须是 *
+# MSYS2 会把 /D 开头的参数改写成 POSIX 路径；调用 ISCC 时必须设置 MSYS2_ARG_CONV_EXCL=*。
 ISCC_ENV_OUT="$C/iscc.env" ISCC="$fiscc" ISCC_ARGS_OUT="$C/isccn.args" \
     FAKE_SETUP_OUT="$mk_out" \
     sh "$mkroot/platform/windows/mkexe.sh" "$mkroot/dist" >/dev/null 2>&1
@@ -654,8 +561,7 @@ esac
 
 say_section "D. 可移植性静态检查"
 
-# D1: `$var` 紧贴非 ASCII 字符时必须写成 `${var}`。
-# macOS 的 /bin/sh 是 bash 3.2，它会把全角标点的首字节吞进变量名，
+# D1: $var 紧贴非 ASCII 字符时必须写成 ${var}；macOS 的 bash 3.2 会误读变量名。
 bad=$(cd "$repo" && LC_ALL=C awk '
     {
         rest = $0
@@ -673,29 +579,18 @@ else
     printf '%s\n' "$bad" | sed 's/^/        /'
 fi
 
-# D2: awk 的 /regex/ 字面量里不能出现「方括号包斜杠」——用来表达「斜杠」的字符类。
-# BSD awk（macOS 的 /usr/bin/awk 就是 one-true-awk）的正则词法器 regexpr() 是
-# 逐字节扫到第一个 `/` 就收尾、**完全不识别方括号**的，于是 `...(/[/])/` 这种写法
-# 会把正则从中间截断，报 `awk: nonterminated character class ...`（rc=2）。
-# gawk / mawk 都会正确跳过方括号里的斜杠 ⇒ 本地永远测不出来，只能静态守。
-# 要判「行首是不是斜杠」就写 substr($0, 1, 1) != "/"。
-awkhit=$(cd "$repo" && grep -lF '[/]' scripts/*.sh install.sh 2>/dev/null \
-            | grep -v 'test_install_args.sh' || true)
+# D2: BSD awk 的正则字面量不识别字符类中的斜杠，该写法会截断正则。
+slash_class=$(printf '%s%s%s' '[' '/' ']')
+awkhit=$(cd "$repo" && grep -lF "$slash_class" scripts/*.sh install.sh 2>/dev/null \
+            | grep -v 'test_build_args.sh' || true)
 if [ -z "$awkhit" ]; then
     ok "awk 正则里没有「方括号包斜杠」（macOS 的 awk 会截断正则）"
 else
     no "awk 正则里出现「方括号包斜杠」（macOS 的 awk 会当正则提前结束）：$awkhit"
 fi
 
-# D3: workflow 里调原生 Windows 程序（setup.exe / unins000.exe / ISCC）时，必须
-# 先 `MSYS2_ARG_CONV_EXCL='*'`。那个 job 的默认 shell 是 msys2，它会把「/ 开头」
-# 的 argv 当成 POSIX 路径改写：/VERYSILENT → C:/msys64/VERYSILENT。Inno 认不出
-# 这些开关就当没传，**弹出图形向导等人工点下一步**；无头 runner 上没人可点，
-# 于是一路挂到 job 超时（首次上线的 run 43164325739：编译 8 分 32 秒，冒烟步骤
-# 挂了 5 小时 49 分，最后被 6 小时上限杀掉）。这条只能静态守 —— 本地没有 Windows。
-#
-# 判据分两半：① 带 Inno 静默开关的步骤里，注释之外必须有 MSYS2_ARG_CONV_EXCL；
-# ② 该步骤还得有 timeout-minutes，免得将来别的「等输入」挂起又白烧整个 job。
+# D3: Windows 原生程序参数在 MSYS2 中需要 MSYS2_ARG_CONV_EXCL='*'；
+# 带 Inno 静默开关的步骤还需 timeout-minutes 限制挂起时间。
 wf="$repo/.github/workflows/build.yml"
 if [ ! -f "$wf" ]; then
     no "找不到 ${wf}，无法检查冒烟测试步骤"

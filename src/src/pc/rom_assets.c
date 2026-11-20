@@ -2,12 +2,9 @@
 #include "rom_assets.h"
 #include "pc/debuglog.h"
 #include "rom_checker.h"
-#include "cn_text_gate.h"
 #include "apparition.inc.c"
 #include "utils/misc.h"
-#include "pc/configfile.h"
-#include "game/cn_tex.h"
-#include "game/cn_rom_assets.h"
+#include "pc/iquedx/iquedx.h"
 
 #define ROM_ASSET_LOAD_DATA(bits) for (u##bits *data = asset->ptr; asset->cursor < asset->segmentedSize; data++) { *data = READ##bits(asset); }
 
@@ -191,28 +188,7 @@ void rom_assets_load(void) {
 
     fclose(sRomFile);
 
-    // The texture arrays now hold the US rom's pixels. Let cn_tex save those
-    // originals and, if the pack is on, overlay iQue's localised versions.
-    //
-    // This belongs here rather than in the pack's own initialiser because it
-    // has to run exactly once per load, after the arrays are filled: hooking it
-    // to the load itself means it cannot race the loading thread, and the
-    // backup it takes is guaranteed to be the real US pixels rather than the
-    // zero-filled arrays that exist before the load.
-    //
-    // configChineseText is safe to read here: configfile_load() runs before the
-    // loading thread is started. It is *not* the live answer on its own though
-    // -- without the iQue dump the pack stays off whatever the player stored --
-    // so the same gate the text tables use decides it. Going through
-    // cn_text_pack_target() here is what keeps the art and the text on the same
-    // side: applying 「力量」 while the dialog strings stay English is exactly
-    // the mixed state this project has been bitten by before.
-    // This runs on the loading thread, *before* chinese_text_pack_init(), so the
-    // pack loader has not necessarily run yet -- and the localised pixels now
-    // come out of the same rom, so it has to. Loading here is idempotent; the
-    // startup path later just finds it already done.
-    bool const packData = cn_rom_assets_ready() || cn_rom_assets_load(rom_checker_ique_rom_path());
-    cn_tex_on_rom_loaded(cn_text_pack_target(packData, configChineseText));
+    iquedx_on_rom_assets_loaded();
 }
 
 void rom_assets_queue(void* ptr, enum RomAssetType assetType, u32 physicalAddress, u32 physicalSize, u32 segmentedAddress, u32 segmentedSize) {

@@ -10,9 +10,7 @@
 #include "save_file.h"
 #include "types.h"
 #include "game/cn_font.h"
-#if defined(SM64COOPDX_CN_TEXT)
 #include "game/cn_unicode.h"
-#endif
 #include "pc/lua/utils/smlua_level_utils.h"
 #include "pc/lua/utils/smlua_text_utils.h"
 
@@ -195,15 +193,8 @@ static char *sm64_to_ascii_char(char *strAscii, u8 c) {
 
 // One font byte -> its text, terminated. The mapping without the policy.
 //
-// cn_unicode.c decodes the *bytes of a cartridge string*, not an engine string,
-// so it must not go through convert_string_sm64_to_ascii(): that one now asks
-// cn_is_cn_string() whether the buffer is Chinese, and the answer is computed
-// by walking back through cn_label_get() -> cn_ique_to_utf8() -> here. The
-// first UI label that got drawn blew the stack (SI_KERNEL SEGV, 2026-11-14).
-// It is also simply cheaper: one table scan per byte instead of the four
-// pointer-range scans the "is it CN?" test does.
-//
-// `out` must hold at least SM64_TO_ASCII_MAX_CHAR_SIZE + 1 bytes.
+// 该函数只查一次字符表；经 convert_string_sm64_to_ascii() 会触发 CN 字符串判定递归。
+// out 至少容纳 SM64_TO_ASCII_MAX_CHAR_SIZE + 1 字节。
 char *sm64_char_to_ascii(char *out, u8 c) {
     *sm64_to_ascii_char(out, c) = '\0';
     return out;
@@ -232,18 +223,8 @@ u8 *convert_string_ascii_to_sm64(u8 *str64, const char *strAscii, bool menu) {
     }
     *(str64End++) = 0xFF;
 
-    // Terminate a caller-supplied scratch buffer past the end of the string.
-    //
-    // The name helpers below pass a `static` buffer that survives between calls,
-    // and only the string itself plus one terminator gets written. A renderer
-    // that walks past the 0xFF -- or a caller that reads the tail -- would then
-    // see the *previous*, longer name's leftovers; that is how one line of
-    // act-select text ended up showing several course names at once, clipped at
-    // both screen edges.
-    //
-    // Only done for buffers we allocated ourselves: growing someone else's
-    // buffer past what they sized is not ours to do (and for a heap buffer the
-    // realloc below would then account for the padding).
+    // 调用方的 static 缓冲区会跨调用保留内容；追加 0xFF 防止尾部残留旧字符串。
+    // 只对本函数分配的缓冲区扩展容量。
     if (!shouldResizeString && capacity > (size_t) (str64End - str64) + 1) {
         *(str64End++) = 0xFF;
     }
@@ -265,51 +246,16 @@ static inline size_t strlen64(const u8 *str64) {
     return (size_t) (str64 - str64Begin);
 }
 
-// True when `str64` is one of the compiled-in CN buffers rather than a
-// vanilla ROM string.
-//
-// This has to be a *pointer* test, not a "the pack is on" test: these helpers
-// also serve legitimately-vanilla strings while the CN pack is active (the
-// "*_original" mirror tables, the synthetic castle/ending names, Lua overrides),
-// and those must keep round-tripping through ASCII as before.
-//
-// Why it matters: convert_string_sm64_to_ascii() decodes strictly one byte at a
-// time and only looks for a 0xFF terminator. A CN buffer is two-byte tokens
-// terminated by 0xFF 0xFF, so feeding it in here mistranslates every lead byte
-// as if it were a single-byte glyph index. Worse, the callers' `static` scratch
-// buffers are only overwritten for strlen+1 bytes, so whatever the *previous*
-// longer name left behind stays queued up behind the terminator -- that is what
-// made the act select screen paint several course names concatenated on one
-// line, clipped at both screen edges.
+// 按缓冲区判定中文编码，不依赖文本包开关；原版镜像表和 Lua 覆写仍按 ASCII 处理。
+// 中文缓冲区使用双字节 token，不能交给单字节 ASCII 解码循环。
 static bool sm64_is_cn_text(const u8 *str64) {
-#if defined(SM64COOPDX_CN_TEXT)
     return cn_is_cn_string(str64);
-#else
-    (void) str64;
-    return false;
-#endif
 }
 
 char *convert_string_sm64_to_ascii(char *strAscii, const u8 *str64) {
     if (!str64) { return strAscii; }
 
-    // A CN buffer cannot be expressed as single-byte text. Bail out with an
-    // empty string rather than emitting mojibake; every in-game caller has a CN
-    // path that reads the table pointer directly.
-    //
-    // It must be an *empty string*, never NULL, when the caller asked us to
-    // allocate. Returning NULL here used to break every mod that reads
-    // DialogEntry.text: dialog_table_init() stores this return value straight
-    // into `dialog->text`, which is exposed to Lua as a string field. With the
-    // pack on it was NULL for all 170 dialogs, so `dialog.text:gsub(...)` died
-    // with "attempt to index a nil value (field 'text')" (upstream issue #3,
-    // Character Select). Rendering was unaffected -- the renderer walks ->str
-    // -- so the breakage only showed up inside mods.
-    //
-    // Since the pack moved to its own dialog table, the US table this converts
-    // is ASCII in every build and this branch should not be reachable any more.
-    // Keep it correct anyway: it is the only thing standing between "a mod sees
-    // an empty string" and "a mod crashes".
+    // 双字节 token 无法表示为单字节文本；Lua 读取 DialogEntry.text 时不能返回 NULL。
     if (sm64_is_cn_text(str64)) {
         if (strAscii == NULL) {
             strAscii = malloc(1);
@@ -466,17 +412,7 @@ const char *get_level_name_ascii(s16 courseNum, s16 levelNum, s16 areaIndex, s16
 
     else if (!hasCustomName) {
         if (courseNum >= COURSE_MIN && courseNum < COURSE_MAX) {
-            // Always read the *_original mirror, never the live table.
-            //
-            // This function's contract is single-byte ASCII, and when the CN
-            // pack is on apply_cn_text_pack() has repointed the live course
-            // table at two-byte CN token buffers. Feeding one of those to
-            // convert_string_sm64_to_ascii() hits its deliberate "a CN buffer
-            // cannot be expressed as ASCII" guard, which returns an EMPTY
-            // string -- so every Lua get_level_name()/get_level_name_ascii()
-            // call (and the DJUI player list / "entered course" popups) showed
-            // blank names. The in-game Chinese displays do not use this helper;
-            // they read the CN table directly through ingame_menu_get_*_name().
+            // 活动表可能已切换到双字节 CN token；ASCII/Lua 名称读取原版镜像表。
             void **courseNameTbl = get_course_name_table_original();
             const u8 *courseName = segmented_to_virtual(courseNameTbl[courseNum - COURSE_BOB]);
             convert_string_sm64_to_ascii(output, courseName + 3);
@@ -523,33 +459,14 @@ const u8 *get_level_name_sm64(s16 courseNum, s16 levelNum, s16 areaIndex, s16 ch
     static u8 output[256];
     char levelName[256];
     snprintf(levelName, 256, " %d %s", courseNum, get_level_name_ascii(courseNum, levelNum, areaIndex, charCase));
-#if defined(SM64COOPDX_CN_TEXT)
-    // A romhack's own level name is UTF-8: level_register()'s fullName, and the
-    // `name.value` copy every smlua_text_utils replacement keeps. The ASCII
-    // helper above is fine with that -- it only snprintf()s -- but the
-    // conversion below maps the bytes through the single-byte charmap, so a
-    // Chinese name reached the pause header and the act selector as garbage.
-    //
-    // Build the engine's text format instead (literal UTF-8, 0xFE line breaks,
-    // 0xFF terminator) and register it, which is exactly what
-    // cn_text_from_utf8() does for a mod's dialog. The CN renderers then draw
-    // the hack's own name, in either script, with the same font they use for
-    // the cartridge's names.
-    //
-    // Pure-ASCII names keep the old path byte for byte: vanilla names, an
-    // English romhack's names and the synthetic castle/ending names must not
-    // start travelling through the CN walker.
-    //
-    // `output` is one buffer serving both encodings, so the registration has to
-    // be dropped before the ASCII path touches it -- otherwise the next vanilla
-    // name would be walked as UTF-8.
+    // 模组关卡名是 UTF-8，含多字节字符时使用引擎文本格式注册；
+    // 输出缓冲区在两种编码间复用，写入 ASCII 前先解除注册。
     cn_unregister_utf8_string(output);
     if (gCnTextPackActive && cn_utf8_has_multibyte(levelName)) {
         if (cn_utf8_to_engine(output, (s32) sizeof(output), levelName) >= 0) {
             return output;
         }
     }
-#endif
     convert_string_ascii_to_sm64(output, levelName, false);
     return output;
 }
@@ -571,9 +488,7 @@ const char *get_star_name_ascii(s16 courseNum, s16 starNum, s16 charCase) {
     // Main courses: BOB to RR
     else if (COURSE_IS_MAIN_COURSE(courseNum)) {
         if (starIndex >= 0 && starIndex < MAX_ACTS) {
-            // Same reasoning as get_level_name_ascii(): the live act table is
-            // CN-swapped while the pack is on, and a CN buffer converts to an
-            // empty ASCII string. Keep the Lua/DJUI side on the vanilla mirror.
+            // 活动表可能已切换到双字节 CN token；ASCII/Lua 名称读取原版镜像表。
             void **actNameTable = get_act_name_table_original();
             const u8 *starName = segmented_to_virtual(actNameTable[(courseNum - COURSE_BOB) * MAX_ACTS + starIndex]);
             convert_string_sm64_to_ascii(output, starName);
@@ -619,7 +534,6 @@ const char *get_star_name_ascii(s16 courseNum, s16 starNum, s16 charCase) {
 const u8 *get_star_name_sm64(s16 courseNum, s16 starNum, s16 charCase) {
     static u8 output[256];
     const char *starName = get_star_name_ascii(courseNum, starNum, charCase);
-#if defined(SM64COOPDX_CN_TEXT)
     // Same rule as get_level_name_sm64(): a mod's act name is UTF-8, and the
     // vanilla conversion would destroy it. This is the star name shown in the
     // pause header, on the act selector and on the star-get screen.
@@ -629,7 +543,6 @@ const u8 *get_star_name_sm64(s16 courseNum, s16 starNum, s16 charCase) {
             return output;
         }
     }
-#endif
     convert_string_ascii_to_sm64(output, starName, true);
     return output;
 }

@@ -1,19 +1,12 @@
-// Course-name table.
+// Course-name tables use the vanilla ROM buffers plus iQue names loaded by
+// src/game/cn_rom_assets.c:
 //
-// The Chinese (iQue) names used to be compiled in here, one array per slot
-// (text/cn_courses_cn.inc.c). They are read out of the player's own 神游 dump
-// at startup now -- see src/game/cn_rom_assets.c -- so this file defines only
-// the vanilla ROM-backed buffers and the three pointer tables built from them:
+//   seg2_course_name_table   active table, overlaid by apply_cn_text_pack()
+//   cn_course_name_vanilla   pointers restored when the pack is off
+//   COURSE_TABLE_original    untouched pointers for Lua and restore paths
 //
-//   seg2_course_name_table   live table; apply_cn_text_pack() overlays the
-//                            loader's names on top of these when the pack is on
-//   cn_course_name_vanilla   the "off" side of that switch
-//   COURSE_TABLE_original    untouched list, for Lua and the restore paths
-//
-// Initialising the live table with the vanilla buffers (rather than the CN
-// pointers, as the compiled-in version did) costs nothing -- apply_cn_text_pack()
-// runs before anything draws -- and it makes the "no rom" case fall out for
-// free: the loader returns NULL, the slot keeps its English string.
+// Initialising the active table with vanilla pointers keeps missing or
+// unavailable iQue resources on the English text.
 
 // Every table below re-defines the same three macros; undef them first so the
 // preprocessor does not warn about a non-identical redefinition.
@@ -41,7 +34,6 @@
 #undef SECRET_STAR
 #undef CASTLE_SECRET_STARS
 
-// Active table: starts on the vanilla ROM buffers in every build.
 // Non-const so apply_cn_text_pack() can repoint each course slot.
 #define COURSE_ACTS(id, name, a,b,c,d,e,f) (u8 *)(void *)GLUE2(COURSE_TABLE, _ ## id),
 #define SECRET_STAR(id, name) (u8 *)(void *)GLUE2(COURSE_TABLE, _ ## id),
@@ -52,8 +44,7 @@ u8* COURSE_TABLE[] = {
     NULL
 };
 
-// Vanilla mirror: the "off" side of the switch (a no-op distinction in
-// non-CN builds, where it aliases the same buffers).
+// Vanilla mirror restored when the pack is off.
 #undef COURSE_ACTS
 #undef SECRET_STAR
 #undef CASTLE_SECRET_STARS

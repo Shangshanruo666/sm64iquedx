@@ -50,11 +50,7 @@
 // further down (render_dialog_box_type), not just from the name lookups: the
 // iQue dialog layout is a line taller and spaces its lines 20px apart, so
 // switching only the strings would leave the text overflowing the US box.
-#if defined(SM64COOPDX_CN_TEXT)
 #define CN_PACK_ACTIVE() (gCnTextPackActive != 0)
-#else
-#define CN_PACK_ACTIVE() false
-#endif
 
 // Is the dialog on screen laid out with iQue *page* metrics?
 //
@@ -87,15 +83,10 @@
 // Set once per frame at the top of render_dialog_entries(); every geometry
 // decision below (box height, line pitch, page length, the two triangles) is
 // reached from that function with the same dialog.
-#if defined(SM64COOPDX_CN_TEXT)
 static bool sDialogLayoutCn = false;
 static bool sDialogPitchCn = false;
 #define CN_DIALOG_LAYOUT() (sDialogLayoutCn)
 #define CN_DIALOG_PITCH() (sDialogPitchCn)
-#else
-#define CN_DIALOG_LAYOUT() false
-#define CN_DIALOG_PITCH() false
-#endif
 
 // ---------------------------------------------------------------------------
 // One char walker for every renderer in this file
@@ -866,7 +857,6 @@ void print_hud_lut_string(s8 hudLUT, s16 x, s16 y, const u8 *str) {
 
     u32 xStride; // X separation
 
-#if defined(SM64COOPDX_CN_TEXT)
     // The HUD LUT is an RGBA16 coloured 8x8 font and has no CJK glyphs, so a CN
     // string cannot go through the vanilla path at all -- every 0xFF lead byte
     // would end the line immediately. Hand those to print_generic_string(),
@@ -898,7 +888,6 @@ void print_hud_lut_string(s8 hudLUT, s16 x, s16 y, const u8 *str) {
         print_generic_string(x, SCREEN_HEIGHT - y - CN_GLYPH_H, str);
         return;
     }
-#endif
 
     if (hudLUT == HUD_LUT_JPMENU) {
         xStride = 16;
@@ -1654,11 +1643,9 @@ void render_dialog_box_type(struct DialogEntry *dialog, s8 linesPerBox) {
 #if defined(VERSION_JP) || defined(VERSION_SH)
     lineHeight = 20.0f;
 #endif
-#if defined(SM64COOPDX_CN_TEXT)
     if (CN_DIALOG_PITCH()) {
         lineHeight = 20.0f;
     }
-#endif
     create_dl_scale_matrix(MENU_MTX_NOPUSH, dialogWidth / 130,
                            ((f32) linesPerBox * lineHeight) / 80.0f + 0.1f, 1.0f);
 
@@ -1736,11 +1723,7 @@ void render_generic_dialog_char_at_pos(struct DialogEntry *dialog, s16 x, s16 y,
 // its shadow do not touch the line below. Y_VAL3 is a compile-time constant, so
 // the CN value has to be selected at each use -- from the per-dialog pitch
 // flag, not from the pack switch (see CN_DIALOG_PITCH()).
-#if defined(SM64COOPDX_CN_TEXT)
 #define CN_DIALOG_LINE_H() (CN_DIALOG_PITCH() ? 20 : Y_VAL3)
-#else
-#define CN_DIALOG_LINE_H() (Y_VAL3)
-#endif
 
 // Lines one page holds. US pages break after `linesPerBox` lines
 // (`totalLines = linesPerBox + 1`, the +1 being the exclusive end); iQue keeps
@@ -1756,11 +1739,7 @@ void render_generic_dialog_char_at_pos(struct DialogEntry *dialog, s16 x, s16 y,
 // scissor window (a window one line taller lets the next page slide into the
 // bottom of the box mid-scroll), the scroll distance (one line too far and the
 // text jumps back when the page flips) and the line index under the scroll.
-#if defined(SM64COOPDX_CN_TEXT)
 #define CN_DIALOG_PAGE_LINES(linesPerBox, ique) (((ique) && (linesPerBox) > 1) ? (linesPerBox) - 1 : (linesPerBox))
-#else
-#define CN_DIALOG_PAGE_LINES(linesPerBox, ique) (linesPerBox)
-#endif
 
 #ifdef VERSION_EU
 void handle_dialog_scroll_page_state(s8 lineNum, s8 totalLines, s8 *pageState, s8 *xMatrix)
@@ -1940,8 +1919,6 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
     // a mod passed its own linesPerBox together with its own line breaks, so its
     // page length is not ours to shorten (see CN_DIALOG_PAGE_LINES).
     bool cnPage = cn && !dialog->replaced;
-    (void) cnPage; // CN_DIALOG_PAGE_LINES() ignores it when the pack is compiled out
-
     s8 totalLines;
 
     s8 pageState = DIALOG_PAGE_STATE_NONE;
@@ -2297,7 +2274,6 @@ void render_dialog_triangle_choice(void) {
     s32 xVal4_1 = X_VAL4_1;
     s32 xVal4_2 = X_VAL4_2;
     s32 yVal4_2 = Y_VAL4_2;
-#if defined(SM64COOPDX_CN_TEXT)
     if (CN_DIALOG_PITCH()) {
         yVal4_2 = 20;
     }
@@ -2305,7 +2281,6 @@ void render_dialog_triangle_choice(void) {
         xVal4_1 = 58;
         xVal4_2 = 58;
     }
-#endif
 
     create_dl_translation_matrix(MENU_MTX_NOPUSH, (gDialogLineNum * xVal4_1) - xVal4_2, Y_VAL4_1 - (gLastDialogLineNum * yVal4_2), 0);
 
@@ -2351,11 +2326,9 @@ void render_dialog_string_color(s8 linesPerBox) {
     // iQue's "next page" triangle tracks the 20px CN line pitch (-18 vs -16)
     // so it still sits at the bottom edge of the (one line taller) CN box.
     s32 yVal5_1 = Y_VAL5_1;
-#if defined(SM64COOPDX_CN_TEXT)
     if (CN_DIALOG_PITCH()) {
         yVal5_1 = -18;
     }
-#endif
 
     create_dl_translation_matrix(MENU_MTX_PUSH, X_VAL5 + triangleOffset, (linesPerBox * yVal5_1) + Y_VAL5_2, 0);
     create_dl_scale_matrix(MENU_MTX_NOPUSH, X_Y_VAL6, X_Y_VAL6, 1.0f);
@@ -2489,7 +2462,6 @@ void render_dialog_entries(void) {
     // romhack's Chinese-capable string in CN metrics too (Star Road's title
     // asked for 4 lines a page and got 3).
     // See CN_DIALOG_LAYOUT() / CN_DIALOG_PITCH() at the top of the file.
-#if defined(SM64COOPDX_CN_TEXT)
     {
         const u8 *layoutStr = sOverrideDialogHookString != NULL
                             ? sOverrideDialogHookString
@@ -2503,7 +2475,6 @@ void render_dialog_entries(void) {
         // the page length it asked for.
         sDialogLayoutCn = layoutCn && !dialog->replaced;
     }
-#endif
 
     // Line pitch, page length, and the same two numbers folded into the
     // scissor / scroll arithmetic.
@@ -2531,12 +2502,10 @@ void render_dialog_entries(void) {
     s32 diagPitch = DIAG_VAL1;
     s32 diagRowsPerBox = DIAG_VAL4;
     s32 diagPageLines = CN_DIALOG_PAGE_LINES(dialog->linesPerBox, CN_DIALOG_LAYOUT());
-#if defined(SM64COOPDX_CN_TEXT)
     if (CN_DIALOG_PITCH()) {
         diagPitch = 20;
         diagRowsPerBox = 4;
     }
-#endif
 
 #ifdef VERSION_EU
     gDialogX = 0;
@@ -3040,7 +3009,7 @@ u8 gTextCourseArr[][7] = {
 
 // "我的积分" is 64px wide against "MY SCORE"'s ~48px, so the vanilla x=62 runs
 // the label into the star counter at x=118. The iQue build uses 42.
-#if defined(SM64COOPDX_CN_TEXT) && !defined(VERSION_EU)
+#if !defined(VERSION_EU)
 #define MYSCORE_X_CN 42
 #endif
 
@@ -3124,7 +3093,7 @@ void render_pause_my_score_coins(void) {
     gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
 
     if (courseIndex < COURSE_STAGES_COUNT && save_file_get_course_star_count(gCurrSaveFileNum - 1, courseIndex) != 0) {
-#if defined(SM64COOPDX_CN_TEXT) && !defined(VERSION_EU)
+#if !defined(VERSION_EU)
         print_generic_string(cnPack ? MYSCORE_X_CN : MYSCORE_X, 121, textMyScore);
 #else
         print_generic_string(MYSCORE_X, 121, textMyScore);
@@ -3436,7 +3405,6 @@ void print_hud_pause_colorful_str(void) {
     gSPDisplayList(gDisplayListHead++, dl_rgba16_text_begin);
     gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
 
-#if defined(SM64COOPDX_CN_TEXT)
     if (CN_PACK_ACTIVE()) {
         // The coloured HUD font, not the IA8 dialog font. This is the whole point
         // of the iQue release's title and it cannot be reproduced by tinting the
@@ -3447,7 +3415,6 @@ void print_hud_pause_colorful_str(void) {
         gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
         return;
     }
-#endif
 
 #ifdef VERSION_EU
     print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(
@@ -4112,14 +4079,12 @@ void print_hud_course_complete_string(s8 str) {
     gDPSetEnvColor(gDisplayListHead++, colorFade, colorFade, colorFade, 255);
 
     if (str == HUD_PRINT_HISCORE) {
-#if defined(SM64COOPDX_CN_TEXT)
         if (CN_PACK_ACTIVE()) {
             static const u8 sHiScore[] = { CN_HUD_STR_HI_SCORE };
             cn_draw_hud_title(CN_HUD_HISCORE_X, CN_HUD_HISCORE_Y, sHiScore);
             gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
             return;
         }
-#endif
 #ifdef VERSION_EU
         print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textHiScore[gInGameLanguage], 12.0f),
                   36, textHiScore[gInGameLanguage]);
@@ -4127,14 +4092,12 @@ void print_hud_course_complete_string(s8 str) {
         print_hud_lut_string(HUD_LUT_GLOBAL, TXT_HISCORE_X, TXT_HISCORE_Y, textHiScore);
 #endif
     } else { // HUD_PRINT_CONGRATULATIONS
-#if defined(SM64COOPDX_CN_TEXT)
         if (CN_PACK_ACTIVE()) {
             static const u8 sCongrats[] = { CN_HUD_STR_CONGRAT };
             cn_draw_hud_title(CN_HUD_CONGRATS_X, CN_HUD_CONGRATS_Y, sCongrats);
             gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
             return;
         }
-#endif
 #ifdef VERSION_EU
         print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textCongratulations[gInGameLanguage], 12.0f),
                   67, textCongratulations[gInGameLanguage]);

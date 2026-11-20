@@ -30,7 +30,8 @@ Super Mario 64 (Ch) (iQue) \[\!\]：`29047fba820695bd14c5bd7aa1aa4400`
 如果操作无误，那么神游汉化资源功能将自动打开
 
 ## 特性
- - 简易的 djui 前端开关
+ - 主菜单二级设置面板：中文字库（神游）开关、模块语言
+ - 独立 `iquedx.cfg` 配置，不修改原版配置文件
  - 接近一比一复刻《神游马力欧64》
  - 内置独立的字体系统，代码层面完全支持中文
  - 标题画面汉化支持，启用 [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) 可以让 Coopdx 显示标题画面
@@ -39,21 +40,38 @@ Super Mario 64 (Ch) (iQue) \[\!\]：`29047fba820695bd14c5bd7aa1aa4400`
  - 桌面/安卓 多平台支持
  - 支持生成特定系统的软件包
 
-## 编译
+## 安装到现有源码树
+
+```bash
+git clone https://github.com/toad114514/sm64iquedx --depth 1
+cd sm64iquedx
+
+# 在 sm64coopdx 源码树根目录执行；也可用 --root 指定
+sh ./install.sh --root /path/to/sm64coopdx --no-submodule
+sh ./install.sh --root /path/to/sm64coopdx --no-submodule --dry-run
+sh ./install.sh --root /path/to/sm64coopdx --no-submodule --revert
+
+# Android 源码树使用 --android
+sh ./install.sh --android --root /path/to/sm64coopdx-android --no-submodule
+```
+
+根 `install.sh` 是模块安装器：放置 `module/iquedx/`、应用登记过的上游补丁、补缺复制 `cn_extra/`，并支持语言字符串插入、幂等重复执行和撤销。完整构建与平台打包由 `scripts/build.sh` 提供。
+
+## 构建
 
 ```bash
 git clone https://github.com/toad114514/sm64iquedx --depth 1
 cd sm64iquedx
 
 # 不带参数会询问编译选项
-sh ./install.sh
+sh ./scripts/build.sh
 
 # 也可以直接用参数
-sh ./install.sh -h                        # 列出全部选项
-sh ./install.sh -f -p deb                 # 带前端开关，生成 .deb
-sh ./install.sh -c -f -p rpm              # 汉化上游 + 前端 + .rpm
-sh ./install.sh -c -d -f -p mac           # 汉化上游 + djui_modern，出 .app / .dmg
-sh ./install.sh -a -c                     # 只构建 Android 汉化版 APK
+sh ./scripts/build.sh -h                        # 列出全部选项
+sh ./scripts/build.sh -f -p deb                 # 带前端开关，生成 .deb
+sh ./scripts/build.sh -c -f -p rpm              # 汉化上游 + 前端 + .rpm
+sh ./scripts/build.sh -c -d -f -p mac           # 汉化上游 + djui_modern，出 .app / .dmg
+sh ./scripts/build.sh -a -c                     # 只构建 Android 汉化版 APK
 ```
 
 可用的部分参数：
@@ -62,7 +80,7 @@ sh ./install.sh -a -c                     # 只构建 Android 汉化版 APK
 | --- | --- |
 | `-a, --android` | 只构建 Android APK（需要 NDK + Gradle），优先级高于 `--package` |
 | `-c, --chinese` | 使用 `上善若&梅塔的长名字` 制作的汉化版上游仓库 `sm64coopdx-Chinese` 或 `sm64coopdx-Chinese-Android` |
-| `-f, --frontend` | 应用 `patches/0007-djui-frontend.patch`，在 设置 → 其他 里添加简易开关；不应用时只能改配置文件 |
+| `-f, --frontend` | 应用 `patches/0007-djui-frontend.patch`，在主菜单里添加「神游豪华版」入口；不应用时可通过 `iquedx.cfg` 配置 |
 | `-d, --djmd` | 应用 [djui_modern](https://github.com/Shangshanruo666/djui_modern) 模块。**只能与 `-c` 搭配使用** |
 | `-p, --package <方式>` | 将 dist/ 内容打包成软件包或 portable 压缩包 |
 
@@ -90,7 +108,10 @@ sh ./install.sh -a -c                     # 只构建 Android 汉化版 APK
 
 本仓库只存「改动」不存上游全量源码：
 
-- `src/` —— 被改过的文件，**路径与上游逐级一致**（唯一编辑源）
+- `src/` —— 被改过的上游文件，路径与上游逐级一致（补丁输入树）
+- `module/iquedx/` —— 模块源码，安装到上游 `src/pc/iquedx/`（不生成补丁）
+- `install.sh` —— 模块安装器
+- `scripts/build.sh` —— 完整构建与打包入口
 - `patches/` —— 补丁文件，但一部分没有做成补丁，微小更改被放在 `scripts/`
 - `platform/` ——  针对特殊平台的其他内容和打包，例如 Debian 包所需的 control
 - `scripts/` —— 补丁生成脚本和用于补丁后的小修补

@@ -8,12 +8,9 @@ void legacy_folder_handler(void);
 bool main_rom_handler(void);
 void rom_on_drop_file(const char *path);
 
-// True when the exact 神游 (iQue) Chinese rom dump is present in the game or
-// user folder. See rom_checker.cpp for the accepted MD5.
+// 游戏目录或用户目录存在匹配 MD5 的神游 ROM 时返回 true。
 bool rom_checker_ique_rom_present(void);
 
-// Path to that rom, or NULL when it is not there. The Chinese text pack is
-// *read out of this file at runtime* rather than compiled in, so the path is
-// not merely a signal any more -- without it there is no glyph data at all.
-// The returned pointer stays valid for the rest of the session.
+// 返回运行时读取字形数据的 ROM 路径；未找到时返回 NULL。
+// 返回的指针在会话期间保持有效。
 const char *rom_checker_ique_rom_path(void);

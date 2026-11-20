@@ -768,15 +768,7 @@ static void djui_hud_render_texture_raw(const Texture* texture, u32 width, u32 h
     // translate position
     djui_hud_create_interp_gfx(interp, INTERP_HUD_TRANSLATION);
     f32 translatedX = x;
-    // One texture in the game is drawn out of place by its own artwork: iQue
-    // redrew the power meter with the gauge socket four texels lower inside the
-    // same 32x64 cell, and moved the matching vertices with it. The vanilla
-    // display list replays those vertices, but anything drawn through here --
-    // the Lua `hud_render_power_meter` binding, and any mod that rebuilds the
-    // widget out of `texture_power_meter_*` -- works from US offsets and would
-    // leave the socket's dark rim showing under the wheel. Correcting it on the
-    // texture rather than at each call site covers callers that do not exist
-    // yet; for every other texture this is a no-op.
+    // 神游能量表轮盘在 32x64 纹理单元内下移四个 texel；其它纹理返回 0。
     f32 translatedY = y + cn_tex_gauge_texture_dy(texture, scaleH);
     djui_hud_position_translate(&translatedX, &translatedY);
     create_dl_translation_matrix(DJUI_MTX_PUSH, translatedX, translatedY, gDjuiHudUtilsZ);

@@ -1,6 +1,6 @@
 --- a/src/game/ingame_menu.c
 +++ b/src/game/ingame_menu.c
-@@ -39,6 +39,104 @@
+@@ -39,6 +39,95 @@
  #include "pc/lua/utils/smlua_text_utils.h"
  #include "menu/ingame_text.h"
  #include "pc/dialog_table.h"
@@ -15,11 +15,7 @@
 +// further down (render_dialog_box_type), not just from the name lookups: the
 +// iQue dialog layout is a line taller and spaces its lines 20px apart, so
 +// switching only the strings would leave the text overflowing the US box.
-+#if defined(SM64COOPDX_CN_TEXT)
 +#define CN_PACK_ACTIVE() (gCnTextPackActive != 0)
-+#else
-+#define CN_PACK_ACTIVE() false
-+#endif
 +
 +// Is the dialog on screen laid out with iQue *page* metrics?
 +//
@@ -52,15 +48,10 @@
 +// Set once per frame at the top of render_dialog_entries(); every geometry
 +// decision below (box height, line pitch, page length, the two triangles) is
 +// reached from that function with the same dialog.
-+#if defined(SM64COOPDX_CN_TEXT)
 +static bool sDialogLayoutCn = false;
 +static bool sDialogPitchCn = false;
 +#define CN_DIALOG_LAYOUT() (sDialogLayoutCn)
 +#define CN_DIALOG_PITCH() (sDialogPitchCn)
-+#else
-+#define CN_DIALOG_LAYOUT() false
-+#define CN_DIALOG_PITCH() false
-+#endif
 +
 +// ---------------------------------------------------------------------------
 +// One char walker for every renderer in this file
@@ -105,7 +96,7 @@
  
  u16 gDialogColorFadeTimer;
  s8 gLastDialogLineNum;
-@@ -458,16 +556,31 @@
+@@ -458,16 +547,31 @@
      f32 largestWidth = 0;
      f32 width = 0;
      u8* d = dialog;
@@ -142,7 +133,7 @@
      return largestWidth;
  #endif
  }
-@@ -482,9 +595,19 @@
+@@ -482,9 +586,19 @@
  f32 get_generic_dialog_height(u8* dialog) {
      s32 lines = 0;
      u8* d = dialog;
@@ -165,7 +156,7 @@
      }
      return lines * 14;
  }
-@@ -508,6 +631,11 @@
+@@ -508,6 +622,11 @@
  #define MAX_STRING_WIDTH 16
  #endif
  
@@ -177,7 +168,7 @@
  /**
   * Prints a generic white string.
   * In JP/EU a IA1 texture is used but in US a IA4 texture is used.
-@@ -516,6 +644,10 @@
+@@ -516,6 +635,10 @@
      UNUSED s8 mark = DIALOG_MARK_NONE; // unused in EU
      s32 strPos = 0;
      u8 lineNum = 1;
@@ -188,7 +179,7 @@
  #ifdef VERSION_EU
      s16 xCoord = x;
      s16 yCoord = 240 - y;
-@@ -525,8 +657,59 @@
+@@ -525,8 +648,59 @@
      create_dl_translation_matrix(MENU_MTX_PUSH, x, y, 0.0f);
  #endif
  
@@ -250,7 +241,7 @@
  #ifdef VERSION_EU
              case DIALOG_CHAR_SPACE:
                  xCoord += 5;
-@@ -539,41 +722,41 @@
+@@ -539,41 +713,41 @@
              case DIALOG_CHAR_LOWER_A_GRAVE:
              case DIALOG_CHAR_LOWER_A_CIRCUMFLEX:
              case DIALOG_CHAR_LOWER_A_UMLAUT:
@@ -301,7 +292,7 @@
                  break;
  #else // i.e. not EU
              case DIALOG_CHAR_DAKUTEN:
-@@ -628,11 +811,11 @@
+@@ -628,11 +802,11 @@
                  break; // ? needed to match
              default:
  #ifdef VERSION_EU
@@ -316,7 +307,7 @@
                  if (mark != DIALOG_MARK_NONE) {
                      create_dl_translation_matrix(MENU_MTX_PUSH, 5.0f, 5.0f, 0.0f);
                      render_generic_char(mark + 0xEF);
-@@ -643,13 +826,13 @@
+@@ -643,13 +817,13 @@
  #if defined(VERSION_JP) || defined(VERSION_SH)
                  create_dl_translation_matrix(MENU_MTX_NOPUSH, 10.0f, 0.0f, 0.0f);
  #else
@@ -332,7 +323,7 @@
      }
  
  #ifndef VERSION_EU
-@@ -658,8 +841,7 @@
+@@ -658,8 +832,7 @@
  }
  
  #ifdef VERSION_EU
@@ -342,11 +333,10 @@
  
      gDPPipeSync(gDisplayListHead++);
      gDPSetTextureImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, fontLUT[chr]);
-@@ -684,6 +866,40 @@
+@@ -684,6 +857,38 @@
  
      u32 xStride; // X separation
  
-+#if defined(SM64COOPDX_CN_TEXT)
 +    // The HUD LUT is an RGBA16 coloured 8x8 font and has no CJK glyphs, so a CN
 +    // string cannot go through the vanilla path at all -- every 0xFF lead byte
 +    // would end the line immediately. Hand those to print_generic_string(),
@@ -378,12 +368,11 @@
 +        print_generic_string(x, SCREEN_HEIGHT - y - CN_GLYPH_H, str);
 +        return;
 +    }
-+#endif
 +
      if (hudLUT == HUD_LUT_JPMENU) {
          xStride = 16;
      } else { // HUD_LUT_GLOBAL
-@@ -758,27 +974,108 @@
+@@ -758,27 +963,108 @@
  }
  #endif
  
@@ -497,7 +486,7 @@
                  break;
  #else
              case DIALOG_CHAR_DAKUTEN:
-@@ -792,19 +1089,21 @@
+@@ -792,19 +1078,21 @@
                  curX += 4;
                  break;
              default:
@@ -524,7 +513,7 @@
  
                      mark = DIALOG_MARK_NONE;
                  }
-@@ -812,11 +1111,100 @@
+@@ -812,11 +1100,100 @@
  #if defined(VERSION_JP) || defined(VERSION_SH)
                  curX += 9;
  #else
@@ -579,7 +568,7 @@
 +    if (!drewCjk) {
 +        print_menu_generic_string(x, y, str);
 +        return;
-     }
++    }
 +
 +    strPos = 0;
 +    for (s32 cap = 0; cap < 256; cap++) {
@@ -617,7 +606,7 @@
 +            curX += 8;
 +        }
 +        // Newlines are impossible in a one-line list row.
-+    }
+     }
 +
 +    // A CJK cell was the last thing written, and it reprogrammed
 +    // G_TX_RENDERTILE for a 16x16 IA8 tile. The rows printed after this one
@@ -627,7 +616,7 @@
  }
  
  void print_credits_string(s16 x, s16 y, const u8 *str) {
-@@ -918,10 +1306,21 @@
+@@ -918,10 +1295,21 @@
  s16 get_str_x_pos_from_center(s16 centerPos, u8 *str, UNUSED f32 scale) {
      s16 strPos = 0;
      f32 spacesWidth = 0.0f;
@@ -652,7 +641,7 @@
      }
      // return the x position of where the string starts as half the string's
      // length from the position of the provided center.
-@@ -955,10 +1354,21 @@
+@@ -955,10 +1343,21 @@
  s16 get_string_width(u8 *str) {
      s16 strPos = 0;
      s16 width = 0;
@@ -677,7 +666,7 @@
      }
      return width;
  }
-@@ -1093,8 +1503,20 @@
+@@ -1093,8 +1492,20 @@
      }
  
      free(sOverrideDialogHookString);
@@ -699,7 +688,7 @@
      } else {
          sOverrideDialogHookString = NULL;
      }
-@@ -1210,7 +1632,35 @@
+@@ -1210,7 +1621,33 @@
      f32 dialogWidth = 130 * 1.1f;
      if (dialogWidth < gDialogMinWidth) dialogWidth = gDialogMinWidth;
      create_dl_translation_matrix(MENU_MTX_PUSH, X_VAL1, Y_VAL1, 0);
@@ -726,17 +715,15 @@
 +#if defined(VERSION_JP) || defined(VERSION_SH)
 +    lineHeight = 20.0f;
 +#endif
-+#if defined(SM64COOPDX_CN_TEXT)
 +    if (CN_DIALOG_PITCH()) {
 +        lineHeight = 20.0f;
 +    }
-+#endif
 +    create_dl_scale_matrix(MENU_MTX_NOPUSH, dialogWidth / 130,
 +                           ((f32) linesPerBox * lineHeight) / 80.0f + 0.1f, 1.0f);
  
      gSPDisplayList(gDisplayListHead++, dl_draw_text_bg_box);
      gSPPopMatrix(gDisplayListHead++, G_MTX_MODELVIEW);
-@@ -1282,6 +1732,36 @@
+@@ -1282,6 +1719,28 @@
  #define Y_VAL3 16
  #endif
  
@@ -744,11 +731,7 @@
 +// its shadow do not touch the line below. Y_VAL3 is a compile-time constant, so
 +// the CN value has to be selected at each use -- from the per-dialog pitch
 +// flag, not from the pack switch (see CN_DIALOG_PITCH()).
-+#if defined(SM64COOPDX_CN_TEXT)
 +#define CN_DIALOG_LINE_H() (CN_DIALOG_PITCH() ? 20 : Y_VAL3)
-+#else
-+#define CN_DIALOG_LINE_H() (Y_VAL3)
-+#endif
 +
 +// Lines one page holds. US pages break after `linesPerBox` lines
 +// (`totalLines = linesPerBox + 1`, the +1 being the exclusive end); iQue keeps
@@ -764,16 +747,12 @@
 +// scissor window (a window one line taller lets the next page slide into the
 +// bottom of the box mid-scroll), the scroll distance (one line too far and the
 +// text jumps back when the page flips) and the line index under the scroll.
-+#if defined(SM64COOPDX_CN_TEXT)
 +#define CN_DIALOG_PAGE_LINES(linesPerBox, ique) (((ique) && (linesPerBox) > 1) ? (linesPerBox) - 1 : (linesPerBox))
-+#else
-+#define CN_DIALOG_PAGE_LINES(linesPerBox, ique) (linesPerBox)
-+#endif
 +
  #ifdef VERSION_EU
  void handle_dialog_scroll_page_state(s8 lineNum, s8 totalLines, s8 *pageState, s8 *xMatrix)
  #else
-@@ -1299,7 +1779,7 @@
+@@ -1299,7 +1758,7 @@
  #ifdef VERSION_EU
      gDialogY += 16;
  #else
@@ -782,10 +761,11 @@
  
      linePos[0] = 0;
  #endif
-@@ -1453,6 +1933,14 @@
+@@ -1453,7 +1912,13 @@
  
      u8 *str = sOverrideDialogHookString != NULL ? sOverrideDialogHookString : segmented_to_virtual(dialog->str);
      s8 lineNum = 1;
+-
 +    // Hoisted: the encoding cannot change mid-dialog, and cn_is_cn_string() is
 +    // a table scan that would otherwise run once per glyph below.
 +    bool cn = cn_is_cn_string(str);
@@ -793,11 +773,10 @@
 +    // a mod passed its own linesPerBox together with its own line breaks, so its
 +    // page length is not ours to shorten (see CN_DIALOG_PAGE_LINES).
 +    bool cnPage = cn && !dialog->replaced;
-+    (void) cnPage; // CN_DIALOG_PAGE_LINES() ignores it when the pack is compiled out
- 
      s8 totalLines;
  
-@@ -1467,12 +1955,19 @@
+     s8 pageState = DIALOG_PAGE_STATE_NONE;
+@@ -1467,12 +1932,19 @@
      s16 linePos = 0;
  #endif
  
@@ -819,7 +798,7 @@
      }
  
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
-@@ -1486,7 +1981,19 @@
+@@ -1486,7 +1958,19 @@
  #ifdef VERSION_EU
          gDialogY -= gDialogScrollOffsetY;
  #else
@@ -839,7 +818,7 @@
          sDialogOffsetPrev = gDialogScrollOffsetY;
          sDialogOffsetPos = gDisplayListHead;
          create_dl_translation_matrix(MENU_MTX_NOPUSH, 0, (f32) sDialogOffsetPrev, 0);
-@@ -1494,12 +2001,60 @@
+@@ -1494,12 +1978,60 @@
      }
  
  #ifndef VERSION_EU
@@ -902,7 +881,7 @@
  
          switch (strChar) {
              case DIALOG_CHAR_TERMINATOR:
-@@ -1701,7 +2256,7 @@
+@@ -1701,7 +2233,7 @@
          }
  #endif
  
@@ -911,7 +890,7 @@
      }
      gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
  
-@@ -1733,7 +2288,26 @@
+@@ -1733,7 +2265,24 @@
          handle_menu_scrolling(MENU_SCROLL_HORIZONTAL, &gDialogLineNum, 1, 2);
      }
  
@@ -925,7 +904,6 @@
 +    s32 xVal4_1 = X_VAL4_1;
 +    s32 xVal4_2 = X_VAL4_2;
 +    s32 yVal4_2 = Y_VAL4_2;
-+#if defined(SM64COOPDX_CN_TEXT)
 +    if (CN_DIALOG_PITCH()) {
 +        yVal4_2 = 20;
 +    }
@@ -933,13 +911,12 @@
 +        xVal4_1 = 58;
 +        xVal4_2 = 58;
 +    }
-+#endif
 +
 +    create_dl_translation_matrix(MENU_MTX_NOPUSH, (gDialogLineNum * xVal4_1) - xVal4_2, Y_VAL4_1 - (gLastDialogLineNum * yVal4_2), 0);
  
      if (gDialogBoxType == DIALOG_TYPE_ROTATE) {
          gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, 255);
-@@ -1774,7 +2348,16 @@
+@@ -1774,7 +2323,14 @@
      f32 triangleOffset = gDialogMinWidth - 143;
      if (triangleOffset < 0) triangleOffset = 0;
  
@@ -947,17 +924,15 @@
 +    // iQue's "next page" triangle tracks the 20px CN line pitch (-18 vs -16)
 +    // so it still sits at the bottom edge of the (one line taller) CN box.
 +    s32 yVal5_1 = Y_VAL5_1;
-+#if defined(SM64COOPDX_CN_TEXT)
 +    if (CN_DIALOG_PITCH()) {
 +        yVal5_1 = -18;
 +    }
-+#endif
 +
 +    create_dl_translation_matrix(MENU_MTX_PUSH, X_VAL5 + triangleOffset, (linesPerBox * yVal5_1) + Y_VAL5_2, 0);
      create_dl_scale_matrix(MENU_MTX_NOPUSH, X_Y_VAL6, X_Y_VAL6, 1.0f);
      create_dl_rotation_matrix(MENU_MTX_NOPUSH, -DEFAULT_DIALOG_BOX_ANGLE, 0, 0, 1.0f);
  
-@@ -1897,6 +2480,64 @@
+@@ -1897,6 +2453,60 @@
          return;
      }
  
@@ -970,7 +945,6 @@
 +    // romhack's Chinese-capable string in CN metrics too (Star Road's title
 +    // asked for 4 lines a page and got 3).
 +    // See CN_DIALOG_LAYOUT() / CN_DIALOG_PITCH() at the top of the file.
-+#if defined(SM64COOPDX_CN_TEXT)
 +    {
 +        const u8 *layoutStr = sOverrideDialogHookString != NULL
 +                            ? sOverrideDialogHookString
@@ -984,7 +958,6 @@
 +        // the page length it asked for.
 +        sDialogLayoutCn = layoutCn && !dialog->replaced;
 +    }
-+#endif
 +
 +    // Line pitch, page length, and the same two numbers folded into the
 +    // scissor / scroll arithmetic.
@@ -1012,17 +985,15 @@
 +    s32 diagPitch = DIAG_VAL1;
 +    s32 diagRowsPerBox = DIAG_VAL4;
 +    s32 diagPageLines = CN_DIALOG_PAGE_LINES(dialog->linesPerBox, CN_DIALOG_LAYOUT());
-+#if defined(SM64COOPDX_CN_TEXT)
 +    if (CN_DIALOG_PITCH()) {
 +        diagPitch = 20;
 +        diagRowsPerBox = 4;
 +    }
-+#endif
 +
  #ifdef VERSION_EU
      gDialogX = 0;
      gDialogY = 0;
-@@ -1945,13 +2586,15 @@
+@@ -1945,13 +2555,15 @@
          case DIALOG_STATE_HORIZONTAL:
              gDialogScrollOffsetY += dialog->linesPerBox * 2;
  
@@ -1040,7 +1011,7 @@
  #endif
              break;
          case DIALOG_STATE_CLOSING:
-@@ -1986,13 +2629,13 @@
+@@ -1986,13 +2598,13 @@
      render_dialog_box_type(dialog, dialog->linesPerBox);
  
  #ifdef VERSION_EU
@@ -1057,7 +1028,7 @@
          scissorY = ensure_nonnegative(gDialogOverrideY + 5);
      }
  
-@@ -2185,6 +2828,8 @@
+@@ -2185,6 +2797,8 @@
  
  // "Dear Mario" message handler
  void print_peach_letter_message(void) {
@@ -1066,7 +1037,7 @@
      struct DialogEntry *dialog = dialog_table_get(gDialogID);
  
      const u8* str = sOverrideDialogHookString != NULL ? sOverrideDialogHookString : dialog->str;
-@@ -2363,16 +3008,40 @@
+@@ -2363,16 +2977,40 @@
  #else
  #define CRS_NUM_X1 100
  #endif
@@ -1102,12 +1073,12 @@
 +
 +// "我的积分" is 64px wide against "MY SCORE"'s ~48px, so the vanilla x=62 runs
 +// the label into the star counter at x=118. The iQue build uses 42.
-+#if defined(SM64COOPDX_CN_TEXT) && !defined(VERSION_EU)
++#if !defined(VERSION_EU)
 +#define MYSCORE_X_CN 42
  #endif
  
  void render_pause_my_score_coins(void) {
-@@ -2387,17 +3056,56 @@
+@@ -2387,17 +3025,56 @@
      };
  #define textMyScore textMyScore[gInGameLanguage]
  #else
@@ -1169,11 +1140,11 @@
      u8 starFlags;
  
      starFlags = save_file_get_star_flags(gCurrSaveFileNum - 1, gCurrCourseNum - 1);
-@@ -2416,19 +3124,27 @@
+@@ -2416,19 +3093,27 @@
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
      if (courseIndex < COURSE_STAGES_COUNT && save_file_get_course_star_count(gCurrSaveFileNum - 1, courseIndex) != 0) {
-+#if defined(SM64COOPDX_CN_TEXT) && !defined(VERSION_EU)
++#if !defined(VERSION_EU)
 +        print_generic_string(cnPack ? MYSCORE_X_CN : MYSCORE_X, 121, textMyScore);
 +#else
          print_generic_string(MYSCORE_X, 121, textMyScore);
@@ -1198,7 +1169,7 @@
          print_generic_string(CRS_NUM_X1, 157, strCourseNum);
  #endif
  
-@@ -2441,19 +3157,19 @@
+@@ -2441,19 +3126,19 @@
              print_generic_string(ACT_NAME_X, 140, actName);
          }
  #ifndef VERSION_JP
@@ -1222,7 +1193,7 @@
  #endif
      gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
  }
-@@ -2469,8 +3185,8 @@
+@@ -2469,8 +3154,8 @@
  #endif
  
  void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
@@ -1233,7 +1204,7 @@
  #ifdef VERSION_EU
      u8 textNormalUpClose[][20] = {
          { TEXT_NORMAL_UPCLOSE },
-@@ -2485,8 +3201,8 @@
+@@ -2485,8 +3170,8 @@
  #define textNormalUpClose textNormalUpClose[gInGameLanguage]
  #define textNormalFixed   textNormalFixed[gInGameLanguage]
  #else
@@ -1244,7 +1215,7 @@
  #endif
  
      handle_menu_scrolling(MENU_SCROLL_HORIZONTAL, index, 1, 2);
-@@ -2494,10 +3210,27 @@
+@@ -2494,10 +3179,27 @@
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1276,7 +1247,7 @@
  
      gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
      create_dl_translation_matrix(MENU_MTX_PUSH, ((index[0] - 1) * xIndex) + x, y + Y_VAL7, 0);
-@@ -2524,8 +3257,15 @@
+@@ -2524,8 +3226,15 @@
  #endif
  
  void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
@@ -1294,7 +1265,7 @@
  
  #ifdef VERSION_EU
      u8 textContinue[][10] = {
-@@ -2548,9 +3288,9 @@
+@@ -2548,9 +3257,9 @@
  #define textExitCourse   textExitCourse[gInGameLanguage]
  #define textCameraAngleR textCameraAngleR[gInGameLanguage]
  #else
@@ -1307,7 +1278,7 @@
  #endif
  
      handle_menu_scrolling(MENU_SCROLL_VERTICAL, index, 1, 4);
-@@ -2560,7 +3300,7 @@
+@@ -2560,7 +3269,7 @@
  
      print_generic_string(x + 10, y - 2, textContinue);
      print_generic_string(x + 10, y - 17, textExitCourse);
@@ -1316,7 +1287,7 @@
  
      if (index[0] != 4) {
          print_generic_string(x + 10, y - 47, textCameraAngleR);
-@@ -2630,12 +3370,85 @@
+@@ -2630,12 +3339,83 @@
      gDialogLineNum = courseDone;
  }
  
@@ -1387,7 +1358,6 @@
      gSPDisplayList(gDisplayListHead++, dl_rgba16_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
-+#if defined(SM64COOPDX_CN_TEXT)
 +    if (CN_PACK_ACTIVE()) {
 +        // The coloured HUD font, not the IA8 dialog font. This is the whole point
 +        // of the iQue release's title and it cannot be reproduced by tinting the
@@ -1398,12 +1368,11 @@
 +        gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
 +        return;
 +    }
-+#endif
 +
  #ifdef VERSION_EU
      print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(
                           SCREEN_WIDTH / 2, textPause, 12.0f), 81, textPause);
-@@ -2651,7 +3464,7 @@
+@@ -2651,7 +3431,7 @@
  
      u8 str[COURSE_STAGES_COUNT * 2];
  
@@ -1412,7 +1381,7 @@
  
      u8 starFlags = save_file_get_star_flags(fileNum, courseNum);
      u16 starCount = save_file_get_course_star_count(fileNum, courseNum);
-@@ -2686,12 +3499,51 @@
+@@ -2686,12 +3466,51 @@
      print_generic_string(x + 14, y + 13, str);
  }
  
@@ -1465,7 +1434,7 @@
  #endif
  
      u8 strVal[8];
-@@ -2725,12 +3577,15 @@
+@@ -2725,12 +3544,15 @@
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1487,7 +1456,7 @@
  
      if (gDialogLineNum < COURSE_STAGES_COUNT) {
          render_pause_castle_course_stars(x, y, gCurrSaveFileNum - 1, gDialogLineNum);
-@@ -2744,23 +3599,150 @@
+@@ -2744,23 +3566,150 @@
          print_generic_string(x - 17, y + 30, courseName);
  #endif
      } else {
@@ -1641,7 +1610,7 @@
  #define INDEX_FLAGS (COURSE_COUNT + 1)
  #define INDEX_MIN (-1)
  #define INDEX_MAX (INDEX_FLAGS + 1)
-@@ -2785,11 +3767,27 @@
+@@ -2785,11 +3734,27 @@
      return 0;
  }
  
@@ -1671,7 +1640,7 @@
      }
  #endif
      print_generic_string(x - width / 2, y, courseName);
-@@ -2853,7 +3851,7 @@
+@@ -2853,7 +3818,7 @@
  
      // Render the 100 coins star next to the coin counter for main courses
      if (isMainCourse && (stars & 0x40)) {
@@ -1680,7 +1649,7 @@
          print_generic_string(x + 89, y - 5, textStar);
      }
  
-@@ -2894,18 +3892,29 @@
+@@ -2894,18 +3859,29 @@
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1718,7 +1687,7 @@
          render_pause_castle_course_stars_extended(x + 20, y);
          print_generic_string(x + 54, y - 5, textCoin);
          int_to_str(save_file_get_course_coin_score(gCurrSaveFileNum - 1, gDialogLineNum), textCoinCount);
-@@ -2920,7 +3929,7 @@
+@@ -2920,7 +3896,7 @@
  
      // Castle stars (25)
      else if (gDialogLineNum == INDEX_CASTLE_STARS) {
@@ -1727,7 +1696,7 @@
          u8 textStarCount[8];
          render_pause_castle_course_name(courseName + 3, 160, y + 30);
          print_generic_string(x + 60, y + 13, textStar);
-@@ -3093,8 +4102,8 @@
+@@ -3093,8 +4069,8 @@
          { TEXT_HUD_CONGRATULATIONS_DE }
      };
  #else
@@ -1738,37 +1707,33 @@
  #endif
  
      u8 colorFade = sins(gDialogColorFadeTimer) * 50.0f + 200.0f;
-@@ -3103,6 +4112,14 @@
+@@ -3103,6 +4079,12 @@
      gDPSetEnvColor(gDisplayListHead++, colorFade, colorFade, colorFade, 255);
  
      if (str == HUD_PRINT_HISCORE) {
-+#if defined(SM64COOPDX_CN_TEXT)
 +        if (CN_PACK_ACTIVE()) {
 +            static const u8 sHiScore[] = { CN_HUD_STR_HI_SCORE };
 +            cn_draw_hud_title(CN_HUD_HISCORE_X, CN_HUD_HISCORE_Y, sHiScore);
 +            gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
 +            return;
 +        }
-+#endif
  #ifdef VERSION_EU
          print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textHiScore[gInGameLanguage], 12.0f),
                    36, textHiScore[gInGameLanguage]);
-@@ -3110,6 +4127,14 @@
+@@ -3110,6 +4092,12 @@
          print_hud_lut_string(HUD_LUT_GLOBAL, TXT_HISCORE_X, TXT_HISCORE_Y, textHiScore);
  #endif
      } else { // HUD_PRINT_CONGRATULATIONS
-+#if defined(SM64COOPDX_CN_TEXT)
 +        if (CN_PACK_ACTIVE()) {
 +            static const u8 sCongrats[] = { CN_HUD_STR_CONGRAT };
 +            cn_draw_hud_title(CN_HUD_CONGRATS_X, CN_HUD_CONGRATS_Y, sCongrats);
 +            gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
 +            return;
 +        }
-+#endif
  #ifdef VERSION_EU
          print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textCongratulations[gInGameLanguage], 12.0f),
                    67, textCongratulations[gInGameLanguage]);
-@@ -3210,9 +4235,9 @@
+@@ -3210,9 +4198,9 @@
      u8 textSymStar[] = { GLYPH_STAR, GLYPH_SPACE };
  #define textCourse gTextCourseArr[gInGameLanguage]
  #else
@@ -1781,7 +1746,7 @@
      u8 textSymStar[] = { GLYPH_STAR, GLYPH_SPACE };
  #endif
      u8 *name;
-@@ -3224,6 +4249,13 @@
+@@ -3224,6 +4212,13 @@
          play_star_fanfare_and_flash_hud(1, 1 << (gLastCompletedStarNum - 1));
  
          name = (u8*) get_star_name_sm64(gLastCompletedCourseNum, gLastCompletedStarNum, 1);
@@ -1795,7 +1760,7 @@
  
          gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
          int_to_str(gLastCompletedCourseNum, strCourseNum);
-@@ -3236,6 +4268,17 @@
+@@ -3236,6 +4231,17 @@
          gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
      } else if ((gLastCompletedCourseNum == COURSE_BITDW || gLastCompletedCourseNum == COURSE_BITFS) && gLastCollectedStarOrKey == 1) {
          name = (u8*) get_level_name_sm64(gLastCompletedCourseNum, gCurrLevelNum, gCurrAreaIndex, 1) + 3;
@@ -1813,7 +1778,7 @@
          gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
          gDPSetEnvColor(gDisplayListHead++, 0, 0, 0, gDialogTextAlpha);
  #ifdef VERSION_EU
-@@ -3257,6 +4300,13 @@
+@@ -3257,6 +4263,13 @@
          return;
      } else {
          name = (u8*) get_level_name_sm64(gLastCompletedCourseNum, gLastCompletedStarNum, gCurrAreaIndex, 1) + 3;
@@ -1827,7 +1792,7 @@
          print_hud_course_complete_coins(118, 103);
          play_star_fanfare_and_flash_hud(1, 1 << (gLastCompletedStarNum - 1));
      }
-@@ -3336,10 +4386,10 @@
+@@ -3336,10 +4349,10 @@
  #define textContinueWithoutSave textContinueWithoutSaveArr[gInGameLanguage]
      s16 xOffset = get_str_x_pos_from_center(160, textContinueWithoutSaveArr[gInGameLanguage], 12.0f);
  #else
@@ -1877,7 +1842,7 @@
  s16 get_str_x_pos_from_center(s16 centerPos, u8 *str, f32 scale);
 --- a/src/pc/dialog_table.c
 +++ b/src/pc/dialog_table.c
-@@ -3,32 +3,44 @@
+@@ -3,32 +3,24 @@
  #include "dialog_ids.h"
  #include "PR/ultratypes.h"
  #include "game/segment2.h"
@@ -1899,27 +1864,8 @@
 -    for (u32 i = 0; i < DIALOG_COUNT; i++) {
 -        const struct DialogEntry* dialogOrig = smlua_text_utils_dialog_get_unmodified(i);
 -        struct DialogEntry* dialog = dialog_table_alloc(NULL);
-+// One dialog table.
-+//
-+// The table holds the game's dialog entries: text, page height, box geometry,
-+// and a `text` field that is the human-readable copy Lua sees. A mod's
-+// replacement lives here (smlua_replace_dialog / dialog_set), and the renderer
-+// draws from here -- there is no second table for the Chinese pack any more.
-+//
-+// Switching the pack on does not copy anything: it just repoints `str` at the
-+// UTF-8 strings converted out of the 神游 cartridge (cn_rom_dialog_str), and
-+// switching it off repoints them back at the ROM. That is the whole mechanism,
-+// which is why a mod's English replacement and the pack's Chinese strings can
-+// coexist in one table without either one inheriting the other's geometry.
-+//
-+// Two rules keep the state honest:
-+//   * an entry with `replaced` set is never touched by dialog_table_apply_cn(),
-+//     so whatever a mod wrote stays exactly as written (including mixed
-+//     Chinese/English, which the UTF-8 renderer handles natively);
-+//   * `linesPerBox` comes from the cartridge while the Chinese string is
-+//     installed, because the line breaks in that string were authored for it.
-+//     Every other geometry field stays vanilla: one box, one layout, no
-+//     "English text with Chinese spacing".
++// 对话框共用一张表；切换文本包只重指向未覆写条目的 str 和 linesPerBox。
++// replaced 条目由模组持有，文本包不改动其内容。
  
 -        if (!dialog) {
 -            sys_fatal("Failed to allocate DialogEntry for dialog ID %d", i);
@@ -1933,14 +1879,13 @@
 -
 -struct DialogEntry* dialog_table_alloc(s32 *dialogId) {
 -    DialogTable *table = gDialogTable;
-+// Allocate one entry from `table`. Only the single table ever grows at runtime
-+// (Lua custom dialogs), so `dialogId` is the game's id space.
++// 运行期只有 Lua 自定义对话框会扩展表，dialogId 沿用游戏 id 空间。
 +static struct DialogEntry *dialog_table_alloc_from(DialogTable *table, s32 *dialogId) {
 +    if (table == NULL) { return NULL; }
  
      if (table->count >= MAX_ALLOCATED_DIALOGS) {
          LOG_LUA_WARNING("Dialog limit reached! (%d max)", MAX_ALLOCATED_DIALOGS);
-@@ -49,6 +61,45 @@
+@@ -49,6 +41,45 @@
      return dialog;
  }
  
@@ -1986,12 +1931,11 @@
  struct DialogEntry* dialog_table_get(s32 dialogId) {
      if (!IS_VALID_DIALOG(dialogId)) {
          return NULL;
-@@ -57,6 +108,45 @@
+@@ -57,6 +88,41 @@
      return gDialogTable->buffer[dialogId];
  }
  
 +void dialog_table_apply_cn(bool on) {
-+#if defined(SM64COOPDX_CN_TEXT)
 +    u32 i;
 +
 +    if (gDialogTable == NULL) { return; }
@@ -2024,15 +1968,12 @@
 +        free(dialog->text);
 +        dialog->text = dialog_text_from_str(want);
 +    }
-+#else
-+    (void) on;
-+#endif
 +}
 +
  void dialog_table_reset(void) {
      DialogTable *table = gDialogTable;
  
-@@ -83,18 +173,18 @@
+@@ -83,18 +149,18 @@
  void dialog_table_shutdown(void) {
      DialogTable *table = gDialogTable;
  
@@ -2061,32 +2002,19 @@
 -    free(table);
 -    gDialogTable = NULL;
 -}
-\ 文件末尾没有换行符
+\ No newline at end of file
 +}
 --- a/src/pc/dialog_table.h
 +++ b/src/pc/dialog_table.h
-@@ -10,7 +10,26 @@
+@@ -10,7 +10,13 @@
  
  void dialog_table_init(void);
  struct DialogEntry* dialog_table_alloc(s32 *dialogId);
 +
-+// The one and only table. Lua reads and writes it (smlua_text_utils_*), and
-+// the renderer draws it -- there is no second copy of the dialog data, so a
-+// mod's replacement and the Chinese pack can no longer disagree about which
-+// text belongs to an id.
-+//
-+// What the pack changes is where `str` points: dialog_table_apply_cn(true)
-+// points the untouched entries at the UTF-8 strings converted out of the 神游
-+// cartridge, apply_cn(false) points them back at the ROM's own text. Entries a
-+// mod replaced are left exactly as the mod left them.
++// Lua 和渲染器共用同一张对话框表。
  struct DialogEntry* dialog_table_get(s32 dialogId);
 +
-+// Install (or remove) the Chinese text. Idempotent; entries whose dialog id the
-+// cartridge does not cover keep their vanilla string. Never touches an entry
-+// with `replaced` set, so a mod's text always wins over the pack.
-+//
-+// Called when a level is loaded, not when the settings checkbox flips -- see
-+// chinese_text_pack_set_active() in pc_main.c.
++// 关卡加载时切换未覆写条目的中文字符串；重复调用无改动，replaced 条目保持模组内容。
 +void dialog_table_apply_cn(bool on);
 +
  void dialog_table_reset(void);
@@ -2190,12 +2118,11 @@
      }
      snprintf(name->name.value, sizeof(name->name.value), "%s", replacement);
      name->modNum = modIndex + 1;
-@@ -163,6 +212,22 @@
+@@ -163,6 +212,20 @@
      } else {
          dialog_table_shutdown();
      }
 +
-+#if defined(SM64COOPDX_CN_TEXT)
 +    // Resetting the course/act name slots writes the *vanilla* rom-backed
 +    // pointers back into seg2_course_name_table[] / seg2_act_name_table[] --
 +    // see smlua_text_utils_init_from_vanilla(), which snapshots
@@ -2204,16 +2131,15 @@
 +    //
 +    // This is not only a shutdown-time problem: smlua_init() starts with
 +    // smlua_shutdown(), and it is called again on every network join
-+    // (network.c, packet_join.c) -- i.e. long after chinese_text_pack_init()
++    // (network.c, packet_join.c) -- i.e. long after iquedx_session_init()
 +    // ran during startup. Re-apply the pack here so the Chinese text survives
 +    // any reset regardless of when it happens. apply_cn_text_pack() only
 +    // rewrites the tables, so calling it when the pack is off is a no-op.
 +    apply_cn_text_pack();
-+#endif
  }
  
  struct DialogEntry* smlua_text_utils_dialog_get(enum DialogId dialogId) {
-@@ -194,6 +259,34 @@
+@@ -194,6 +257,34 @@
      return segmented_to_virtual(dialogTableOrg[dialogId]);
  }
  
@@ -2248,7 +2174,7 @@
  void smlua_text_utils_dialog_replace(enum DialogId dialogId, UNUSED u32 unused, s8 linesPerBox, s16 leftOffset, s16 width, const char* str) {
      if (!IS_VALID_DIALOG(dialogId)) { return; }
  
-@@ -201,6 +294,8 @@
+@@ -201,6 +292,8 @@
  
      if (!dialog) { return; }
  

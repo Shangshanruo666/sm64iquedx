@@ -213,7 +213,6 @@ void smlua_text_utils_reset_all(void) {
         dialog_table_shutdown();
     }
 
-#if defined(SM64COOPDX_CN_TEXT)
     // Resetting the course/act name slots writes the *vanilla* rom-backed
     // pointers back into seg2_course_name_table[] / seg2_act_name_table[] --
     // see smlua_text_utils_init_from_vanilla(), which snapshots
@@ -222,12 +221,11 @@ void smlua_text_utils_reset_all(void) {
     //
     // This is not only a shutdown-time problem: smlua_init() starts with
     // smlua_shutdown(), and it is called again on every network join
-    // (network.c, packet_join.c) -- i.e. long after chinese_text_pack_init()
+    // (network.c, packet_join.c) -- i.e. long after iquedx_session_init()
     // ran during startup. Re-apply the pack here so the Chinese text survives
     // any reset regardless of when it happens. apply_cn_text_pack() only
     // rewrites the tables, so calling it when the pack is off is a no-op.
     apply_cn_text_pack();
-#endif
 }
 
 struct DialogEntry* smlua_text_utils_dialog_get(enum DialogId dialogId) {

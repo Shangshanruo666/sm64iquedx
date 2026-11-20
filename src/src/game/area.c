@@ -142,16 +142,8 @@ void print_intro_text(void) {
 #ifdef VERSION_EU
             print_text(20, 20, "START");
 #else
-#if defined(SM64COOPDX_CN_TEXT)
             if (gCnTextPackActive) {
-                // iQue shows "按 Start". "按" is not a single font cell: it is a
-                // pseudo-glyph assembled from a 2x2 block of coloured HUD cells
-                // during the render pass (see cn_draw_hud_pseudo()). This
-                // function runs in the *update* phase, before a display list
-                // exists, so we only queue a one-byte 0xB0 label for
-                // render_text_labels() to expand -- exactly like the official CN
-                // build's `u8 sp18[] = { 0xB0, 0x00 }`. "START" stays a normal
-                // ASCII line below it.
+                // 0xB0 是渲染阶段展开的「按」伪字形；更新阶段只写入该标签字节。
                 u8 sp18[] = { 0xB0, 0x00 };
                 print_text_centered(60, 38, (char *) sp18);
                 print_text_centered(60, 20, "START");
@@ -159,10 +151,6 @@ void print_intro_text(void) {
                 print_text_centered(60, 38, "PRESS");
                 print_text_centered(60, 20, "START");
             }
-#else
-            print_text_centered(60, 38, "PRESS");
-            print_text_centered(60, 20, "START");
-#endif
 #endif
         }
     }

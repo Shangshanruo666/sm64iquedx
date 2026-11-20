@@ -13,32 +13,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-// One dialog table.
-//
-// The table holds the game's dialog entries: text, page height, box geometry,
-// and a `text` field that is the human-readable copy Lua sees. A mod's
-// replacement lives here (smlua_replace_dialog / dialog_set), and the renderer
-// draws from here -- there is no second table for the Chinese pack any more.
-//
-// Switching the pack on does not copy anything: it just repoints `str` at the
-// UTF-8 strings converted out of the 神游 cartridge (cn_rom_dialog_str), and
-// switching it off repoints them back at the ROM. That is the whole mechanism,
-// which is why a mod's English replacement and the pack's Chinese strings can
-// coexist in one table without either one inheriting the other's geometry.
-//
-// Two rules keep the state honest:
-//   * an entry with `replaced` set is never touched by dialog_table_apply_cn(),
-//     so whatever a mod wrote stays exactly as written (including mixed
-//     Chinese/English, which the UTF-8 renderer handles natively);
-//   * `linesPerBox` comes from the cartridge while the Chinese string is
-//     installed, because the line breaks in that string were authored for it.
-//     Every other geometry field stays vanilla: one box, one layout, no
-//     "English text with Chinese spacing".
+// 对话框共用一张表；切换文本包只重指向未覆写条目的 str 和 linesPerBox。
+// replaced 条目由模组持有，文本包不改动其内容。
 
 DialogTable *gDialogTable = NULL;
 
-// Allocate one entry from `table`. Only the single table ever grows at runtime
-// (Lua custom dialogs), so `dialogId` is the game's id space.
+// 运行期只有 Lua 自定义对话框会扩展表，dialogId 沿用游戏 id 空间。
 static struct DialogEntry *dialog_table_alloc_from(DialogTable *table, s32 *dialogId) {
     if (table == NULL) { return NULL; }
 
@@ -109,7 +89,6 @@ struct DialogEntry* dialog_table_get(s32 dialogId) {
 }
 
 void dialog_table_apply_cn(bool on) {
-#if defined(SM64COOPDX_CN_TEXT)
     u32 i;
 
     if (gDialogTable == NULL) { return; }
@@ -142,9 +121,6 @@ void dialog_table_apply_cn(bool on) {
         free(dialog->text);
         dialog->text = dialog_text_from_str(want);
     }
-#else
-    (void) on;
-#endif
 }
 
 void dialog_table_reset(void) {

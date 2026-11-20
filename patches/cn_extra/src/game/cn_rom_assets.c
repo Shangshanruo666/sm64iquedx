@@ -9,16 +9,11 @@
 #include "cn_rom_assets.h"
 #include "cn_unicode.h"
 
-// The engine's MIO0 decoder. It lives in src/pc/rom_assets.c because that is
-// where the vanilla segments are expanded; there is no game-side copy, and
-// declaring it here is cheaper than duplicating a decoder that already handles
-// the byte order and the back-reference window correctly.
+// Reuse the engine MIO0 decoder from src/pc/rom_assets.c.
 extern u8 *rom_assets_decompress(u32 *data, u32 *decompressedSize);
 
-// MIO0 header is 16 bytes; the block itself is 55 KB for this segment. Read a
-// fixed generous chunk rather than trying to work out the compressed length in
-// advance: header field 1 is the *decompressed* size and field 2 is where the
-// back-reference stream starts, neither of which tells us where it ends.
+// Read a generous chunk because the MIO0 header does not store the compressed
+// block length.
 #define CN_ROM_MIO0_MAX 65536
 
 static FILE *sRomFile = NULL;
@@ -26,38 +21,21 @@ static u8   *sSeg2 = NULL;
 static u8   *sGlyphs = NULL;
 static u8   *sTextures = NULL;
 
-// Course (26) and act (90) names, rebuilt from the rom's own pointer tables.
-//
-// These are copies rather than pointers into sSeg2 for one reason: the iQue
-// strings do not begin with the 3-byte `[9E][num][9E]` prefix that every caller
-// in this port still expects (`courseName + 3`, and cn_is_cn_string() which
-// walks on from base + 3). Re-creating the prefix here means not one consumer
-// had to change, and the bytes are identical to what the old generated
-// text/cn_courses_cn.inc.c held -- verified entry by entry when it was removed.
+// Course and act names are copied because course callers expect the 3-byte
+// vanilla number prefix.
 static u8 sCourseNames[CN_ROM_COURSE_COUNT][CN_ROM_NAME_BYTES];
 static u8 sActNames[CN_ROM_ACT_MAIN_COUNT][CN_ROM_NAME_BYTES];
 
-// Dialog text, converted to UTF-8 once at load time.
-//
-// The cartridge keeps 170 fixed-size 16-byte entries that point into segment 2;
-// the strings there are in the iQue encoding. The renderer only speaks UTF-8
-// (cn_unicode.h), so each entry gets its own heap copy here -- about 12 KB for
-// the whole table. NULL until the string has been converted.
+// Dialog text converted to UTF-8 once at load time.
 static u8 *sDialogStrs[CN_ROM_DIALOG_COUNT];
 
 static bool build_dialog_strings(void);
 
-// Owned by this module, declared in cn_data/cn_glyphs_16x16.h, consumed by
-// cn_font.c. NULL until the rom has been read.
+// Consumed by cn_font.c; NULL until the ROM has been read.
 const u8 *sCnGlyphs16x16 = NULL;
 
-// The twelve localised textures. `block` is the file offset of the MIO0 block
-// that carries them, `off` is the offset inside that block once expanded.
-//
-// These addresses are properties of the cartridge, not copies of its pixels --
-// and they were measured by searching the expanded blocks for the very arrays
-// this file used to contain, so they are exact rather than inferred. Three
-// distinct blocks, so a single scratch buffer and one pass per block is enough.
+// Twelve localised textures. `block` is the MIO0 file offset and `off` is the
+// offset after expansion.
 struct CnRomTexDesc {
     u32 block;
     u32 off;
@@ -87,13 +65,8 @@ static u32 read_be16(const u8 *p) {
     return ((u32)p[0] << 8) | (u32)p[1];
 }
 
-// One glyph = two 16-byte ia1 tiles, each drawn transposed and horizontally
-// mirrored, side by side (left half then right half), then the whole 16x16 cell
-// is flipped vertically so row 0 is the top.
-//
-// This is the same transform .workbuddy/gen_cn_glyphs.py applies, kept here so
-// the renderer can keep consuming a plain 16x16 1bpp table and none of the
-// carefully-debugged drawing code had to change.
+// One glyph is two 16-byte IA1 tiles, transposed, mirrored, and joined into a
+// 16x16 cell whose row 0 is the top.
 static void build_glyph(u8 *dst, const u8 *tiles) {
     int x, y;
 
@@ -117,11 +90,7 @@ static void build_glyph(u8 *dst, const u8 *tiles) {
     }
 }
 
-// Structural sanity check on the decompressed segment: every pointer the ROM's
-// own dialog table holds must land inside the buffer, and the glyph area must
-// not be empty. Content is never compared -- that would be the very data we are
-// trying not to ship -- but a wrong/truncated dump has to be rejected here,
-// because afterwards the engine will happily read from these pointers.
+// Validate segment bounds and reject an empty glyph area.
 static bool validate_segment(const u8 *seg) {
     u32 i;
     u32 glyphBits = 0;
@@ -155,14 +124,7 @@ static bool seg_offset(u32 addr, u32 *off) {
     return true;
 }
 
-// Copy the token stream at `off` into `dst` as UTF-8, optionally behind the
-// 3-byte vanilla course prefix.
-//
-// The cartridge stores names in the iQue encoding; everything the renderer
-// sees is UTF-8 (see cn_unicode.h), so the conversion happens here, once, at
-// load time. The prefix stays exactly three bytes (space, digit, space) because
-// every consumer skips it with `+ 3`; slots above 9 get a space where the digit
-// would be, which is what the old single-byte prefix rendered as anyway.
+// Convert one name to UTF-8, optionally with the 3-byte course prefix.
 static bool copy_name(u8 *dst, u32 off, int prefixByte) {
     s32 n = 0;
     s32 converted;
@@ -179,13 +141,8 @@ static bool copy_name(u8 *dst, u32 off, int prefixByte) {
     if (converted < 0) { return false; }
     n += converted;
 
-    // The cartridge indents every act (star) name with a leading iQue space.
-    // It survives the conversion as one ASCII space, i.e. 8px of the dialog
-    // font, which pushed each star name 8px right of the course name printed
-    // directly above it in the pause header. Course names lose the same kind
-    // of padding at draw time (cn_strip_course_name_decoration), but act names
-    // are also measured for centring in the star selector and the course-clear
-    // banner, so drop it here, once, instead of at every call site.
+    // Strip the leading space from act names so their layout matches course
+    // names in the pause header and star selector.
     if (prefixByte < 0) {
         s32 skip = 0;
         while (skip < n && dst[skip] == ' ') {
@@ -197,8 +154,8 @@ static bool copy_name(u8 *dst, u32 off, int prefixByte) {
         }
     }
 
-    // The old buffers carried a second 0xFF after the terminator; walkers that
-    // read one byte past the end relied on it. Keep that padding.
+    // Keep a second 0xFF because some walkers read one byte past the
+    // terminator.
     if (n + 1 < (s32) CN_ROM_NAME_BYTES) {
         dst[n++] = 0xFF;
     }
@@ -206,13 +163,8 @@ static bool copy_name(u8 *dst, u32 off, int prefixByte) {
     return true;
 }
 
-// Fill sCourseNames / sActNames from the rom's course and act tables.
-//
-// A failure here rejects the whole load: the tables are the last thing checked,
-// so at this point the segment has already been proven to be the expected iQue
-// one, and a name pointer that does not land in it means the dump is not what
-// the offsets describe. Leaving the pack off is the safe answer -- half-swapped
-// text is not.
+// Fill course and act names from the ROM pointer tables. Any invalid pointer
+// rejects the whole load.
 static bool build_names(void) {
     u32 i;
 
@@ -221,11 +173,7 @@ static bool build_names(void) {
 
     for (i = 0; i < CN_ROM_COURSE_COUNT; i++) {
         u32 off;
-        // The prefix byte is the slot's course number for the fifteen stages
-        // (1..15) and the slot index for the secret/castle slots (15..25).
-        // Nothing reads it back -- every consumer skips these three bytes -- but
-        // reproducing it exactly keeps the bytes identical to the dump the port
-        // used to compile in, so no behaviour can shift by accident.
+        // Stage slots use course numbers; secret/castle slots use the index.
         int const prefix = (i < CN_ROM_STAGE_COUNT) ? (int)i + 1 : (int)i;
         if (!seg_offset(read_be32(sSeg2 + CN_ROM_COURSE_OFF + i * 4), &off)) { return false; }
         if (!copy_name(sCourseNames[i], off, prefix)) { return false; }
@@ -240,12 +188,7 @@ static bool build_names(void) {
     return true;
 }
 
-// Cheap integrity fingerprint of what actually got loaded.
-//
-// Printed only when CN_ROM_ASSETS_DEBUG is set in the environment, because the
-// interesting question ("did the pack come out of the cartridge intact?") comes
-// up exactly once per bug report and not on every launch. The numbers are
-// reproducible from the rom with .workbuddy/probe_ique_seg2.py.
+// Integrity fingerprint printed when CN_ROM_ASSETS_DEBUG is set.
 static u32 fnv1a(const u8 *p, u32 n) {
     u32 h = 0x811C9DC5u;
     u32 i;
@@ -256,12 +199,7 @@ static u32 fnv1a(const u8 *p, u32 n) {
     return h;
 }
 
-// Expand one MIO0 block into `dst`, which must hold `expect` bytes.
-//
-// The compressed length is not recorded anywhere we can read without decoding,
-// so we read a generous chunk and let decompress() stop when it reaches the
-// declared output size. Reading the rest of the file instead would mean a 6 MB
-// read for a 200 KB segment on every launch.
+// Expand one MIO0 block into `dst`, which holds `expect` bytes.
 static bool load_block(u32 blockOff, u8 *dst, u32 expect, u8 **scratch) {
     u8  hdr[16];
     u32 uncompressed;
@@ -275,8 +213,7 @@ static bool load_block(u32 blockOff, u8 *dst, u32 expect, u8 **scratch) {
     uncompressed = read_be32(hdr + 4);
     if (uncompressed != expect) { return false; }
 
-    // MIO0 only ever wins over raw storage, so the compressed size stays below
-    // the expanded size; double it for margin and clamp at EOF.
+    // Double the expanded size for margin.
     want = expect * 2 + 64;
     if (want < sizeof(hdr)) { want = sizeof(hdr); }
 
@@ -304,9 +241,7 @@ static bool load_block(u32 blockOff, u8 *dst, u32 expect, u8 **scratch) {
     return true;
 }
 
-// Pull the twelve textures out of their three blocks. The result is one
-// contiguous buffer in cn_tex.c's slot order, so the overlay/restore code keeps
-// working with a single base pointer plus offsets.
+// Load the twelve textures into one contiguous buffer in cn_tex.c slot order.
 static bool load_textures(void) {
     u8 *scratch = NULL;
     u32 i;
@@ -324,8 +259,7 @@ static bool load_textures(void) {
         if (blockBuf == NULL || d->block != cachedBlock) {
             u32 blockSize;
 
-            // Only three distinct blocks; pick the size from whichever entry
-            // belongs to this block (all entries of one block share it).
+            // Entries in one block share the expanded size.
             switch (d->block) {
                 case 0x1EC940: blockSize = 209680; break;
                 case 0x293360: blockSize = 56928;  break;
@@ -375,8 +309,7 @@ bool cn_rom_assets_load(const char *romPath) {
 
     if (!validate_segment(sSeg2)) { goto done; }
 
-    // Expand the glyphs once so the renderer keeps its flat 32-bytes-per-glyph
-    // table. 34 KB of heap, and it keeps the hot path a single index.
+    // Expand glyphs once into a flat 32-byte table.
     sGlyphs = (u8 *)malloc(CN_ROM_GLYPH_BYTES);
     if (sGlyphs == NULL) { goto done; }
     {
@@ -480,11 +413,8 @@ static const u8 *dialog_raw_str(u32 index) {
     return sSeg2 + (addr - CN_ROM_SEG_BASE);
 }
 
-// Convert all 170 dialog strings to UTF-8, once.
-//
-// Entries whose pointer does not land inside the segment stay NULL, which the
-// pack treats as "the cartridge has nothing for this id" -- the vanilla text
-// shows through for exactly those dialogs.
+// Convert all dialog strings to UTF-8. Missing entries remain NULL so the
+// vanilla dialog stays visible.
 static bool build_dialog_strings(void) {
     u32 i;
 

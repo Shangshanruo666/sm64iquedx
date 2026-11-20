@@ -50,6 +50,7 @@
 #include "pc/lua/smlua_hooks.h"
 #include "pc/mods/mods.h"
 #include "pc/nametags.h"
+#include "pc/iquedx/iquedx.h"
 
 #include "game/screen_transition.h"
 
@@ -1891,13 +1892,7 @@ s32 init_level(void) {
     }
     smlua_call_event_hooks(HOOK_ON_LEVEL_INIT, sWarpDest.type, sWarpDest.levelNum, sWarpDest.areaIdx, sWarpDest.nodeId, sWarpDest.arg);
 
-#if defined(SM64COOPDX_CN_TEXT)
-    // The only place the Chinese text tables are swapped: entering a level (or
-    // a room within it) is when the player expects the text to change. Flipping
-    // the settings checkbox in the pause menu no longer repaints the dialog
-    // that is currently open.
-    chinese_text_pack_on_level_load();
-#endif
+    iquedx_on_level_init();
 
     // clear texture 1 on level init -- can linger and corrupt textures otherwise
     extern u8 gGfxPcResetTex1;

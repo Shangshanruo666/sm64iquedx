@@ -1,25 +1,12 @@
 // == dialog ==
 // (defines en_dialog_table etc.)
 
-#if defined(SM64COOPDX_CN_TEXT)
-// Simplified-Chinese (iQue) text pack.
+// iQue dialog strings are loaded by src/game/cn_rom_assets.c and exposed
+// through cn_dialog_<id> / cn_dialog_lines_<id> accessors. These are runtime
+// expressions, so they cannot be used in static initialisers.
 //
-// The dialog strings are NOT compiled in any more: they are read out of the
-// player's own 神游 rom at startup (src/game/cn_rom_assets.c). What
-// text/cn_dialogs_cn.inc.c defines now is a pair of macros per dialog --
-// cn_dialog_<id> and cn_dialog_lines_<id> -- that both forward to the loader.
-// Keeping the same names means apply_cn_text_pack() and every consumer below
-// are unchanged.
-//
-// Consequence: these are *expressions*, not array objects, so they cannot
-// appear in a static initialiser. Anything that used to bake them in (the
-// registry below, dialog_entry_orig_<id>'s initial value) now starts from the
-// vanilla buffer and is repointed once at startup.
-// Declared rather than included on purpose: this file is textconv'd and then
-// #included from segment2.c, and pulling in game/cn_rom_assets.h there drags
-// types.h in at a point where the surrounding headers are already half done --
-// it collides with stddef/pthread and fails to compile. Two prototypes are
-// cheaper than reworking the text pipeline.
+// This file is textconv'd and included from segment2.c. Declare the two
+// accessors locally because including cn_rom_assets.h here breaks header order.
 extern const u8 *cn_rom_dialog_str(u32 index);
 extern u32 cn_rom_dialog_lines(u32 index);
 #include "text/cn_dialogs_cn.inc.c"
@@ -27,32 +14,14 @@ extern u32 cn_rom_dialog_lines(u32 index);
 // Vanilla ROM-backed text buffers (filled by dialog_assets.inc.c below).
 #define DEFINE_DIALOG(id, _1, _2, _3, _4, _len) \
     static u8 dialog_text_ ## id[_len] = { 0xFF };
-#else
-#define DEFINE_DIALOG(id, _1, _2, _3, _4, _len) \
-    static u8 dialog_text_ ## id[_len] = { 0xFF };
-#endif
-
 #include "dialogs.h"
 
 #undef DEFINE_DIALOG
 
-#if defined(SM64COOPDX_CN_TEXT)
-// The iQue dialog strings are no longer compiled in: they are read from the
-// player's cartridge and converted to UTF-8 by src/game/cn_rom_assets.c.
-#endif
-
 #undef DEFINE_DIALOG
 
-#if defined(SM64COOPDX_CN_TEXT)
-// The "original" entry is vanilla in every build now: the iQue strings live in
-// their own table (src/pc/dialog_table.c) so a mod's replacement can never
-// collide with them, and this one is what the Lua text layer calls
-// "unmodified". Nothing repoints it at runtime any more, hence `const`.
-//
-// .str points at the ROM-backed vanilla buffer rather than NULL: if anything
-// ever reads a dialog entry before the pack has been applied, drawing English
-// is a bad outcome, but dereferencing NULL is a crash.
-#endif
+// Keep the original entries on ROM-backed buffers so reads before
+// apply_cn_text_pack() remain valid.
 #define DEFINE_DIALOG(id, unused, linesPerBox, leftOffset, width, _) \
     static const struct DialogEntry dialog_entry_orig_ ## id = { \
         unused, linesPerBox, leftOffset, width, dialog_text_ ## id, NULL, false \
@@ -62,11 +31,9 @@ extern u32 cn_rom_dialog_lines(u32 index);
 
 #undef DEFINE_DIALOG
 
-#if defined(SM64COOPDX_CN_TEXT)
 // Non-zero while the Chinese (iQue) pack supplies the dialog / course / act
-// text. Set from configChineseText before the tables are first used.
+// text. iquedx_session_init() sets it before the tables are first used.
 u8 gCnTextPackActive = 1;
-#endif
 #define DEFINE_DIALOG(id, _1, _2, _3, _4, _5) &dialog_entry_orig_ ## id,
 
 const struct DialogEntry *const seg2_dialog_original[] = {
@@ -87,11 +54,8 @@ const struct DialogEntry *const seg2_dialog_original[] = {
 // == acts ==
 // (defines en_act_name_table etc.)
 
-#if defined(SM64COOPDX_CN_TEXT)
-// CN mode emits ROM-backed vanilla buffers alongside the CN data so
-// apply_cn_text_pack() can switch the act-name table at runtime. The macro
-// args are strings in the CN course source, so the CN path must not use them
-// as array bounds.
+// Emit ROM-backed vanilla buffers so apply_cn_text_pack() can switch the
+// act-name table at runtime.
 #define COURSE_ACTS(id, name, a,b,c,d,e,f) \
     static u8 act_name_ ## id ## _1[a] = { 0xFF }; \
     static u8 act_name_ ## id ## _2[b] = { 0xFF }; \
@@ -99,15 +63,6 @@ const struct DialogEntry *const seg2_dialog_original[] = {
     static u8 act_name_ ## id ## _4[d] = { 0xFF }; \
     static u8 act_name_ ## id ## _5[e] = { 0xFF }; \
     static u8 act_name_ ## id ## _6[f] = { 0xFF };
-#else
-#define COURSE_ACTS(id, name, a,b,c,d,e,f) \
-    static u8 act_name_ ## id ## _1[a] = { 0xFF }; \
-    static u8 act_name_ ## id ## _2[b] = { 0xFF }; \
-    static u8 act_name_ ## id ## _3[c] = { 0xFF }; \
-    static u8 act_name_ ## id ## _4[d] = { 0xFF }; \
-    static u8 act_name_ ## id ## _5[e] = { 0xFF }; \
-    static u8 act_name_ ## id ## _6[f] = { 0xFF };
-#endif
 
 #define SECRET_STAR(id, name)
 #define CASTLE_SECRET_STARS(str)
@@ -121,10 +76,8 @@ const struct DialogEntry *const seg2_dialog_original[] = {
 #undef COURSE_ACTS
 #undef EXTRA_TEXT
 
-// The CN act names are no longer compiled in: they are read out of the player's
-// rom at startup (src/game/cn_rom_assets.c) and overlaid by
-// apply_cn_text_pack(). Both modes therefore build this table the same way --
-// from the ROM-backed vanilla buffers -- which is also what a missing rom shows.
+// The active table starts with vanilla names and is overlaid by
+// apply_cn_text_pack().
 #define COURSE_ACTS(id, name, a,b,c,d,e,f) \
     (u8 *)(void *)act_name_ ## id ## _1, (u8 *)(void *)act_name_ ## id ## _2, (u8 *)(void *)act_name_ ## id ## _3, \
     (u8 *)(void *)act_name_ ## id ## _4, (u8 *)(void *)act_name_ ## id ## _5, (u8 *)(void *)act_name_ ## id ## _6,
@@ -137,15 +90,7 @@ u8* seg2_act_name_table[] = {
     NULL
 };
 
-// Vanilla (ROM-backed) mirror: the "off" side of the switch. In non-CN builds
-// this is identical to seg2_act_name_table.
-//
-// The redefinition below is load-bearing, not redundant with the one above:
-// both tables expand the *same* courses.h, so apply_cn_text_pack() needs a
-// second, independent list of the vanilla pointers to restore when the pack is
-// switched off. (Up to the runtime-loading change the active table started on
-// the CN pointers and this list was the only place the vanilla ones survived;
-// now the two are byte-identical, and the list is simply the restore list.)
+// Independent vanilla pointer list used when the pack is off.
 #undef COURSE_ACTS
 #undef EXTRA_TEXT
 #define COURSE_ACTS(id, name, a,b,c,d,e,f) \
@@ -176,13 +121,10 @@ const u8* seg2_act_name_table_original[] = {
 #undef COURSE_ACTS
 #undef EXTRA_TEXT
 
-// Vanilla / CN text is compiled in for both packs; the ROM loads below only
-// fill the vanilla buffers, so they must always be emitted in CN builds too.
-// act_name_<id>_N and the sized course-name placeholders exist in both modes.
+// ROM assets fill the vanilla buffers declared above.
 #include "dialog_assets.inc.c"
 #include "courses_assets.inc.c"
 
-#if defined(SM64COOPDX_CN_TEXT)
 // Repoint the active dialog entries and course/act name slots at the pack
 // selected by gCnTextPackActive. Safe to call repeatedly.
 //
@@ -294,4 +236,3 @@ void apply_cn_text_pack(void) {
         dialog_table_apply_cn(gCnTextPackActive && cn_rom_assets_ready());
     }
 }
-#endif
