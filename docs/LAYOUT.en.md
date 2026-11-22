@@ -43,11 +43,19 @@ patches/27-Android.mk.android.patch
 patches/markers.txt
 ```
 
-The number defines application order. A `.android.patch` variant is generated
-only when the desktop and Android content of that file actually differs. When
-the two are identical, a single generic patch serves both platforms and the
-Android installer picks the variant when one exists and the generic patch
-otherwise.
+The number defines application order. The fourth field of `markers.txt` is the
+platform and takes `any`, `desktop` or `android`: when the original file is
+identical on both branches, one generic patch is produced and marked `any`;
+when it differs, the generic patch is marked `desktop` and an
+`.android.patch` variant is added with `android`.
+
+The fifth field is the mode. `djui_modern` and this module both change the
+`SRC_DIRS` line of `Makefile` / `Android.mk`, and both generic patches are
+based on the line before either change, so once djui_modern is installed the
+context no longer matches. Every target djui_modern also touches therefore
+gets a `.djui_modern.patch` variant, whose baseline is "upstream plus djui_modern's
+change" and whose content is "that baseline plus this module". The installer
+uses them in place of the generic patches when `--djui_modern` is given.
 
 Patches contain build wiring, lifecycle hooks, text rendering entry points,
 config entries, and the DJUI entry. Module implementation files ship with the
@@ -56,19 +64,30 @@ repository and are not embedded in patches.
 ### Generating patches
 
 Patches are produced by diffing a clean upstream baseline against a patched
-result tree. Desktop and Android use their own baselines, so one platform is
-never compared against the other platform's result.
+result tree:
 
 ```sh
 python3 scripts/make_patches.py \
-  --desktop-upstream /path/to/sm64coopdx-Chinese-Unmodified \
-  --desktop-current  /path/to/desktop-result \
-  --android-upstream  /path/to/sm64coopdx-Chinese-Android-Unmodified \
-  --android-current   /path/to/android-result \
+  --upstream /path/to/sm64coopdx-Chinese-Unmodified \
+  --upstream-android /path/to/sm64coopdx-Chinese-Android-Unmodified \
+  --current /path/to/installed-tree \
+  --djui-modern /path/to/djui_modern \
   --out patches
 ```
 
-The generator also writes `markers.txt`: every patch maps to a target file and
+The desktop patch comes from the desktop baseline. The Android variant is not
+diffed from scratch: the desktop patch is *ported* onto the Android baseline
+and diffed there, so both platforms carry the same change and differ only in
+context.
+
+Every patch is self-checked after generation: it is applied back onto the
+original file and the result must match the result tree byte for byte, or the
+generation aborts. `markers.txt` is written at the same time; its marker is
+picked automatically from the lines the patch adds, choosing one that does not
+occur in the original file.
+
+With `--djui-modern`, the generator additionally produces the `.djui_modern.patch`
+variants for every target djui_modern also changes.
 a stable marker. The installer uses that to decide whether a patch is already
 applied, which is more reliable than asking whether the patch can be reversed.
 
@@ -81,17 +100,21 @@ applied, which is more reliable than asking whether the patch can be reversed.
 --root DIR
 --url URL
 --no-submodule
+--djui_modern
 --dry-run
 --revert
 [branch]
 ```
 
+`--djui_modern` states that the target tree already has djui_modern installed;
+the dedicated patches are used then, because both modules change the same
+`SRC_DIRS` line of `Makefile` / `Android.mk`.
+
 The module is mounted (or placed) into the target tree as a whole; `install.sh`
 reads the patches from the module directory and applies them. Afterwards
-`scripts/add_iquedx_lang.sh`
-writes the module's language keys into the target tree's `lang/Chinese.ini` and
-`lang/English.ini`. Other languages are covered by the `djui_language_get()`
-fallback to English.ini and need no changes.
+`scripts/add_iquedx_lang.sh` writes the module's language keys into the target
+tree's `lang/Chinese.ini` and `lang/English.ini`. Other languages are covered
+by the `djui_language_get()` fallback to English.ini and need no changes.
 
 ## Workflow
 

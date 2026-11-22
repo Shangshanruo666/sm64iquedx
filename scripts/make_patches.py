@@ -231,6 +231,17 @@ def _apply_hunk(lines, hunk, hint):
                 lines[p:p] = adds
                 return p + len(adds), True
 
+    # 2.5) 整段上下文对不上，但被替换的那一行在目标里唯一
+    #      两个分支的同一文件常只差几行上下文（上游自己改过别的地方），
+    #      而被替换的那一行往往两边一致。此时按那一行定位最稳。
+    minus = [t for k, t in hunk if k == "-"]
+    if len(minus) == 1:
+        hits = [i for i, l in enumerate(lines) if l == minus[0]]
+        if len(hits) == 1:
+            pos = hits[0]
+            lines[pos:pos + 1] = replace
+            return pos + len(replace), True
+
     # 3) 尾部上下文与目标分支不同 → 逐步丢掉尾部上下文行再试
     tail = 0
     for k, _ in reversed(hunk):
@@ -259,6 +270,51 @@ def reapply_patch_to(src_text, patch_text):
     return "\n".join(lines), None
 
 
+def find_djui_modern_patch(djui_dir, rel, android):
+    """在 djui_modern 的补丁集里找它对某个目标文件的改动。
+
+    djui_modern 的 markers.txt 记录了「补丁文件|目标文件|标记|平台」，
+    按目标文件反查即可，不用约定补丁编号。
+    """
+    markers = os.path.join(djui_dir, "patches", "markers.txt")
+    if not os.path.isfile(markers):
+        return None
+    with open(markers, encoding="utf-8") as f:
+        for line in f:
+            if not line or line.startswith("#"):
+                continue
+            parts = line.rstrip("\n").split("|")
+            if len(parts) != 4 or parts[1] != rel:
+                continue
+            plat = parts[3]
+            if android and plat == "android":
+                return os.path.join(djui_dir, "patches", parts[0])
+            if not android and plat in ("desktop", "any"):
+                return os.path.join(djui_dir, "patches", parts[0])
+    return None
+
+
+def apply_djui_modern_base(up_text, djui_patch_path):
+    """上游文件加上 djui_modern 的改动，得到"装了 djui_modern"的状态。"""
+    with open(djui_patch_path, encoding="utf-8", errors="surrogateescape") as f:
+        djui_text = f.read()
+    base, err = reapply_patch_to(up_text, djui_text)
+    if err is not None:
+        return None, "djui_modern 的补丁套不上：%s" % err
+    return base, None
+
+
+def make_djui_modern_variant(rel, base_text, result_text):
+    """已装 djui_modern 的前提下，本模块对同一个文件的改动。"""
+    variant = make_patch(rel,
+                         base_text.encode("utf-8", "surrogateescape"),
+                         result_text.encode("utf-8", "surrogateescape"))
+    recheck, err = reapply_patch_to(base_text, variant)
+    if err is not None or recheck != result_text:
+        return None
+    return variant
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--upstream", required=True, help="未修改的上游源码目录（桌面分支）")
@@ -266,11 +322,14 @@ def main():
                     help="未修改的 Android 分支源码目录（可选；给了就会为差异文件额外生成 .android.patch）")
     ap.add_argument("--current", default=".", help="已装好模块的源码目录（默认当前目录）")
     ap.add_argument("--out", default=None, help="补丁输出目录")
+    ap.add_argument("--djui-modern", default=None,
+                    help="djui_modern 仓库目录（可选；给了就为它改过的文件额外生成 .djui_modern.patch 变体）")
     args = ap.parse_args()
 
     upstream = os.path.abspath(args.upstream)
     android = os.path.abspath(args.upstream_android) if args.upstream_android else None
     current = os.path.abspath(args.current)
+    djui_modern = os.path.abspath(args.djui_modern) if args.djui_modern else None
     outdir = os.path.abspath(args.out) if args.out else os.path.join(current, "patches")
     os.makedirs(outdir, exist_ok=True)
 
@@ -279,7 +338,7 @@ def main():
         if name.endswith(".patch") or name == "markers.txt":
             os.remove(os.path.join(outdir, name))
 
-    entries = []      # (patch 文件名, 目标文件, 标记, 平台)
+    entries = []      # (patch 文件名, 目标文件, 标记, 平台, 模式)
     made = 0
     skipped = []
 
@@ -321,9 +380,47 @@ def main():
         added = sum(1 for l in p.splitlines() if l.startswith("+") and not l.startswith("+++"))
         removed = sum(1 for l in p.splitlines() if l.startswith("-") and not l.startswith("---"))
         plat = "desktop" if android_differs else "any"
-        entries.append((name, rel, pick_marker(p, up.decode("utf-8", "surrogateescape")), plat))
+        up_text = up.decode("utf-8", "surrogateescape")
+        cur_text = cur.decode("utf-8", "surrogateescape")
+        entries.append((name, rel, pick_marker(p, up_text), plat, "normal"))
         print("  %-40s +%-4d -%-4d  -> %-34s [%s]" % (rel, added, removed, name, plat))
         made += 1
+
+        # ── djui_modern 变体（该文件在 djui_modern 那里也被改过时）──
+        # 基线是"上游 + djui_modern 的改动"，结果是"基线 + 本模块的改动"。
+        # 目标树里 djui_modern 先安装，本模块的普通补丁会因为 SRC_DIRS 行
+        # 已被改动而套不上，所以这条路径要单独出一份补丁。
+        if djui_modern is not None:
+            djui_patch = find_djui_modern_patch(djui_modern, rel, android=False)
+            if djui_patch is not None:
+                base_text, err = apply_djui_modern_base(up_text, djui_patch)
+                if err is not None:
+                    skipped.append("%s 的 djui_modern 变体：%s" % (rel, err))
+                    print("  !! %s 的 djui_modern 变体失败：%s" % (rel, err))
+                else:
+                    result_text, err = reapply_patch_to(base_text, p)
+                    if err is not None:
+                        skipped.append("%s 的 djui_modern 变体：%s" % (rel, err))
+                        print("  !! %s 的 djui_modern 变体失败：%s" % (rel, err))
+                    else:
+                        variant = make_djui_modern_variant(rel, base_text, result_text)
+                        if variant is None:
+                            print("  !! %s 的 djui_modern 变体自检失败，已中止" % rel)
+                            return 2
+                        name_d = "%02d-%s.djui_modern.patch" % (i, base)
+                        with open(os.path.join(outdir, name_d), "w",
+                                  encoding="utf-8", newline="\n") as f:
+                            f.write(variant)
+                        entries.append((name_d, rel, pick_marker(variant, base_text),
+                                        plat, "djui_modern"))
+                        print("  %-40s +%-4d -%-4d  -> %-34s [%s]"
+                              % ("  -> djui_modern variant",
+                                 sum(1 for l in variant.splitlines()
+                                     if l.startswith("+") and not l.startswith("+++")),
+                                 sum(1 for l in variant.splitlines()
+                                     if l.startswith("-") and not l.startswith("---")),
+                                 name_d, plat + "/djui_modern"))
+                        made += 1
 
         # ── Android 变体（仅当两分支的原版文件不同）──
         if android_differs:
@@ -350,12 +447,50 @@ def main():
                 f.write(p2)
             entries.append((name2, rel,
                             pick_marker(p2, and_text),
-                            "android"))
+                            "android", "normal"))
             added2 = sum(1 for l in p2.splitlines() if l.startswith("+") and not l.startswith("+++"))
             removed2 = sum(1 for l in p2.splitlines() if l.startswith("-") and not l.startswith("---"))
             print("  %-40s +%-4d -%-4d  -> %-34s [android]"
                   % ("  -> Android variant", added2, removed2, name2))
             made += 1
+
+            # ── Android 上的 djui_modern 变体 ──
+            if djui_modern is not None:
+                djui_and = find_djui_modern_patch(djui_modern, rel, android=True)
+                if djui_and is not None:
+                    and_base, err = apply_djui_modern_base(and_text, djui_and)
+                    if err is not None:
+                        print("  !! %s 的 Android djui_modern 变体失败：%s" % (rel, err))
+                    else:
+                        # 本模块在 Android 上的改动与桌面版内容相同，
+                        # 用桌面的 djui_modern 变体移植过来即可。
+                        desktop_djui = os.path.join(outdir, "%02d-%s.djui_modern.patch" % (i, base))
+                        and_result, err = (None, "缺少桌面 djui_modern 变体")
+                        if os.path.isfile(desktop_djui):
+                            with open(desktop_djui, encoding="utf-8",
+                                      errors="surrogateescape") as f:
+                                and_result, err = reapply_patch_to(and_base, f.read())
+                        if err is not None:
+                            print("  !! %s 的 Android djui_modern 变体失败：%s" % (rel, err))
+                        else:
+                            variant = make_djui_modern_variant(rel, and_base, and_result)
+                            if variant is None:
+                                print("  !! %s 的 Android djui_modern 变体自检失败，已中止" % rel)
+                                return 2
+                            name_d = "%02d-%s.android.djui_modern.patch" % (i, base)
+                            with open(os.path.join(outdir, name_d), "w",
+                                      encoding="utf-8", newline="\n") as f:
+                                f.write(variant)
+                            entries.append((name_d, rel, pick_marker(variant, and_base),
+                                            "android", "djui_modern"))
+                            print("  %-40s +%-4d -%-4d  -> %-34s [android/djui_modern]"
+                                  % ("  -> Android djui_modern variant",
+                                     sum(1 for l in variant.splitlines()
+                                         if l.startswith("+") and not l.startswith("+++")),
+                                     sum(1 for l in variant.splitlines()
+                                         if l.startswith("-") and not l.startswith("---")),
+                                     name_d))
+                            made += 1
 
     for j, rel in enumerate(ANDROID_ONLY_TARGET_FILES, start=len(TARGET_FILES) + 1):
         if android is None:
@@ -385,18 +520,51 @@ def main():
         name = "%02d-%s.android.patch" % (j, base)
         with open(os.path.join(outdir, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(p)
-        entries.append((name, rel, "src/pc/sm64iquedx", "android"))
+        entries.append((name, rel, "src/pc/sm64iquedx", "android", "normal"))
         added = sum(1 for l in p.splitlines() if l.startswith("+") and not l.startswith("+++"))
         removed = sum(1 for l in p.splitlines() if l.startswith("-") and not l.startswith("---"))
         print("  %-40s +%-4d -%-4d  -> %-34s [android]" % (rel, added, removed, name))
         made += 1
 
+        # ── Android 上的 djui_modern 变体 ──
+        if djui_modern is not None:
+            djui_and = find_djui_modern_patch(djui_modern, rel, android=True)
+            if djui_and is not None:
+                and_text = up.decode("utf-8", "surrogateescape")
+                and_base, err = apply_djui_modern_base(and_text, djui_and)
+                if err is not None:
+                    print("  !! %s 的 djui_modern 变体失败：%s" % (rel, err))
+                else:
+                    and_result, err = reapply_patch_to(and_base, p)
+                    if err is not None:
+                        print("  !! %s 的 djui_modern 变体失败：%s" % (rel, err))
+                    else:
+                        variant = make_djui_modern_variant(rel, and_base, and_result)
+                        if variant is None:
+                            print("  !! %s 的 djui_modern 变体自检失败，已中止" % rel)
+                            return 2
+                        name_d = "%02d-%s.android.djui_modern.patch" % (j, base)
+                        with open(os.path.join(outdir, name_d), "w",
+                                  encoding="utf-8", newline="\n") as f:
+                            f.write(variant)
+                        entries.append((name_d, rel, pick_marker(variant, and_base),
+                                        "android", "djui_modern"))
+                        print("  %-40s +%-4d -%-4d  -> %-34s [android/djui_modern]"
+                              % ("  -> Android djui_modern variant",
+                                 sum(1 for l in variant.splitlines()
+                                     if l.startswith("+") and not l.startswith("+++")),
+                                 sum(1 for l in variant.splitlines()
+                                     if l.startswith("-") and not l.startswith("---")),
+                                 name_d))
+                        made += 1
+
     with open(os.path.join(outdir, "markers.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# 自动生成，请勿手工编辑（由 scripts/make_patches.py 产出）。\n")
-        f.write("# 格式: <补丁文件>|<目标文件>|<已应用标记>|<适用平台 desktop|android|any>\n")
+        f.write("# 格式: <补丁文件>|<目标文件>|<已应用标记>|<适用平台 desktop|android|any>|<模式 normal|djui_modern>\n")
         f.write("# 「标记」出现于目标文件 ⇒ 该补丁已经应用过；安装脚本据此保证幂等。\n")
-        for name, rel, marker, plat in entries:
-            f.write("%s|%s|%s|%s\n" % (name, rel, marker, plat))
+        f.write("# 模式 djui_modern 的补丁只用于装过 djui_modern 的目标树，替代同名的普通补丁。\n")
+        for name, rel, marker, plat, mode in entries:
+            f.write("%s|%s|%s|%s|%s\n" % (name, rel, marker, plat, mode))
 
     print("\n生成 %d 个补丁 + markers.txt -> %s" % (made, outdir))
     for s in skipped:

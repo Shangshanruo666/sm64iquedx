@@ -14,6 +14,24 @@ markers.txt                      补丁幂等校验表
 `NN` 是应用顺序（两位数字，从 01 开始）。补丁内容按目标文件的原版路径组织，
 例如 `02-pc_main.c.patch` 对应上游的 `src/pc/pc_main.c`。
 
+## djui_modern 变体
+
+`djui_modern` 与本模块都要改 `Makefile` / `Android.mk` 的 `SRC_DIRS` 那一行。
+两个模块的普通补丁都基于改动前的原文，djui_modern 先装之后，上下文就变了，
+补丁套不上。
+
+所以每个被 djui_modern 改过的目标，另出一份 `.djui_modern.patch` 变体：
+
+```text
+NN-原版文件名.djui_modern.patch            桌面基线（已装 djui_modern）
+NN-原版文件名.android.djui_modern.patch    Android 基线（已装 djui_modern）
+```
+
+变体的基线是"上游 + djui_modern 的改动"，内容是"基线再装上本模块"。
+安装器加 `--djui_modern` 时用它们替代同名普通补丁；没加时用普通补丁。
+
+`markers.txt` 第 5 个字段是模式，取 `normal` 或 `djui_modern`。
+
 ## 平台三态
 
 `markers.txt` 第 4 个字段是平台：
@@ -23,6 +41,8 @@ markers.txt                      补丁幂等校验表
 | `any` | 该原版文件在两个分支上内容一致，两个平台都用这一份补丁 |
 | `desktop` | 只用于桌面；同一文件另有 `.android.patch` 变体 |
 | `android` | 只用于 Android；只有 Android 才有的目标（如 `Android.mk`）也归此类 |
+
+第 5 个字段是模式：`normal` 常规，`djui` 只用于装过 djui_modern 的目标树。
 
 生成器按需产出：两个分支的原版文件内容一致时只出通用补丁并标 `any`；不一致
 时通用版标 `desktop`，另出 `.android.patch` 标 `android`。

@@ -43,6 +43,15 @@ sh install.sh --root /path/to/sm64coopdx --no-submodule --dry-run
 sh install.sh --root /path/to/sm64coopdx --revert
 ```
 
+When the target tree already has djui_modern installed, add `--djui_modern`.
+Both modules change the `SRC_DIRS` line of `Makefile` / `Android.mk`, so the
+generic patches no longer match once djui_modern has been applied; the
+dedicated djui_modern patches are used instead.
+
+```sh
+sh install.sh --root /path/to/sm64coopdx --djui_modern
+```
+
 The target must be an sm64coopdx source tree containing at least `Makefile`,
 `src/pc/djui/`, `src/pc/djui/djui.c` and `src/pc/pc_main.c`.
 

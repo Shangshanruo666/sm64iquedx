@@ -39,6 +39,14 @@ sh install.sh --root /path/to/sm64coopdx --no-submodule --dry-run
 sh install.sh --root /path/to/sm64coopdx --revert
 ```
 
+目标源码树里已经装了 djui_modern 时，加 `--djui_modern`：两个模块都要改
+`Makefile` / `Android.mk` 的 `SRC_DIRS` 那一行，普通补丁的上下文会因为
+djui_modern 先改过而对不上，这时改用 djui_modern 专用补丁。
+
+```sh
+sh install.sh --root /path/to/sm64coopdx --djui_modern
+```
+
 安装器要求目标是 sm64coopdx 源码树，并至少包含 `Makefile`、`src/pc/djui/`、
 `src/pc/djui/djui.c`、`src/pc/pc_main.c`。
 

@@ -66,7 +66,7 @@ def main() -> int:
             for line in markers.read_text(encoding="utf-8").splitlines()
             if line and not line.startswith("#")
         ]
-        names = {row[0] for row in rows if len(row) == 4}
+        names = {row[0] for row in rows if len(row) == 5}
         patch_names = {patch.name for patch in patches}
         if names != patch_names:
             failures.append(

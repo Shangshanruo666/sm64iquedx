@@ -18,6 +18,7 @@ ROOT=""
 URL=""
 MODULE_REF=""
 USE_SUBMODULE=1
+USE_DJUI_MODERN=0
 DRY_RUN=0
 REVERT=0
 TARGET="desktop"
@@ -34,6 +35,7 @@ usage() {
   --root <目录>        指定 sm64coopdx 源码树
   --url <地址>         指定挂载子模块时使用的仓库地址
   --no-submodule       不操作 git，只检查或应用补丁
+  --djui_modern       目标树已装 djui_modern，改用它的专用补丁
   --dry-run            只检查补丁兼容性，不写入文件
   --revert             反向应用补丁
   -h, --help           显示帮助
@@ -49,6 +51,7 @@ while [ $# -gt 0 ]; do
         --root)         ROOT="$2"; shift 2 ;;
         --url)          URL="$2"; shift 2 ;;
         --no-submodule) USE_SUBMODULE=0; shift ;;
+        --djui_modern) USE_DJUI_MODERN=1; shift ;;
         --dry-run)      DRY_RUN=1; shift ;;
         --revert)       REVERT=1; shift ;;
         -h|--help)      usage; exit 0 ;;
@@ -250,7 +253,7 @@ apply_one() {
 # 比"反向能否应用"可靠得多：`patch` 在已打过的文件上偶尔仍能匹配成功，
 # 会造成重复应用。
 MARKERS="$PATCH_DIR/markers.txt"
-marker_field() {   # $1=补丁名  $2=字段号（2=目标文件 3=标记 4=平台）
+marker_field() {   # $1=补丁名  $2=字段号（2=目标文件 3=标记 4=平台 5=模式）
     [ -f "$MARKERS" ] || return 0
     awk -F'|' -v n="$1" -v f="$2" '$1 == n { print $f; exit }' "$MARKERS"
 }
@@ -263,6 +266,19 @@ for p in "$PATCH_DIR"/[0-9][0-9]-*.patch; do
     tgt=$(marker_field "$name" 2)
     mk=$(marker_field "$name" 3)
     plat=$(marker_field "$name" 4)
+    mode=$(marker_field "$name" 5)
+
+    # djui_modern 变体：只在装过 djui_modern 的目标树里用。
+    # djui_modern 与本模块都要改 SRC_DIRS 那一行，两边的普通补丁都基于
+    # 改动前的原文，装了 djui_modern 之后上下文就不一样了。
+    if [ "$mode" = "djui_modern" ]; then
+        [ "$USE_DJUI_MODERN" = "1" ] || continue
+    elif [ "$USE_DJUI_MODERN" = "1" ]; then
+        stem=${name%.patch}
+        if [ -f "$PATCH_DIR/$stem.djui_modern.patch" ]; then
+            info "${name}：由 djui_modern 变体替代，跳过"; continue
+        fi
+    fi
 
     # 平台不匹配的变体直接跳过（不计入统计）。
     # markers.txt 的平台字段有三种：

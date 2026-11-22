@@ -96,7 +96,7 @@ jobs:
           mkdir -p src/pc/sm64iquedx
           cp -r ../sm64iquedx/. src/pc/sm64iquedx/
           rm -rf src/pc/sm64iquedx/.git
-          sh src/pc/sm64iquedx/install.sh --no-submodule
+          sh src/pc/sm64iquedx/install.sh --no-submodule ${{ env.IQDX_DJUI == 'true' && '--djui_modern' || '' }}
 
       - name: 编译
         working-directory: sm64coopdx
@@ -152,7 +152,7 @@ jobs:
           mkdir -p src/pc/sm64iquedx
           cp -r ../sm64iquedx/. src/pc/sm64iquedx/
           rm -rf src/pc/sm64iquedx/.git
-          sh src/pc/sm64iquedx/install.sh --no-submodule
+          sh src/pc/sm64iquedx/install.sh --no-submodule ${{ env.IQDX_DJUI == 'true' && '--djui_modern' || '' }}
 
       - name: 编译
         working-directory: sm64coopdx
@@ -198,7 +198,7 @@ jobs:
           mkdir -p src/pc/sm64iquedx
           cp -r ../sm64iquedx/. src/pc/sm64iquedx/
           rm -rf src/pc/sm64iquedx/.git
-          sh src/pc/sm64iquedx/install.sh --no-submodule
+          sh src/pc/sm64iquedx/install.sh --no-submodule ${{ env.IQDX_DJUI == 'true' && '--djui_modern' || '' }}
 
       - name: 编译
         working-directory: sm64coopdx
@@ -254,7 +254,7 @@ jobs:
           mkdir -p src/pc/sm64iquedx
           cp -r ../sm64iquedx/. src/pc/sm64iquedx/
           rm -rf src/pc/sm64iquedx/.git
-          sh src/pc/sm64iquedx/install.sh --android --no-submodule
+          sh src/pc/sm64iquedx/install.sh --android --no-submodule ${{ env.IQDX_DJUI == 'true' && '--djui_modern' || '' }}
 
       - name: 编译
         working-directory: sm64coopdx

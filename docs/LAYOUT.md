@@ -44,30 +44,41 @@ patches/27-Android.mk.android.patch
 patches/markers.txt
 ```
 
-文件名中的数字是应用顺序。桌面与 Android 内容不同的原版文件才生成
-`.android.patch` 变体；内容相同的文件只有一份通用补丁，Android 安装时按
-"有变体用变体、否则用通用版"的规则取用。
+文件名中的数字是应用顺序。`markers.txt` 第 4 个字段是平台，取 `any`、
+`desktop` 或 `android`：两个分支的原版文件内容一致时只出一份通用补丁并标
+`any`；不一致时通用版标 `desktop`，另出 `.android.patch` 标 `android`。
+
+第 5 个字段是模式。`djui_modern` 与本模块都要改 `Makefile` / `Android.mk` 的
+`SRC_DIRS` 那一行，两个模块的普通补丁都基于改动前的原文，djui_modern 先装之后
+上下文就变了。因此被 djui_modern 改过的目标另出一份 `.djui_modern.patch` 变体，
+基线是"上游 + djui_modern 的改动"，内容是"基线再装上本模块"。安装器带
+`--djui_modern` 时用它们替代同名普通补丁。
 
 补丁只包含构建接线、生命周期调用、文本渲染入口、配置项和 DJUI 入口，
 不包含模块实现文件。
 
 ### 生成补丁
 
-补丁由两个树对比生成：一个是干净的上游基线，一个是打完补丁后的结果树。
-桌面和 Android 各用各自的上游基线，避免用一个平台的基线去比另一个平台的
-结果。
+补丁由干净的上游基线与打完补丁的结果树对比生成：
 
 ```sh
 python3 scripts/make_patches.py \
-  --desktop-upstream /path/to/sm64coopdx-Chinese-Unmodified \
-  --desktop-current  /path/to/desktop-result \
-  --android-upstream  /path/to/sm64coopdx-Chinese-Android-Unmodified \
-  --android-current   /path/to/android-result \
+  --upstream /path/to/sm64coopdx-Chinese-Unmodified \
+  --upstream-android /path/to/sm64coopdx-Chinese-Android-Unmodified \
+  --current /path/to/installed-tree \
+  --djui-modern /path/to/djui_modern \
   --out patches
 ```
 
-生成器同时写出 `markers.txt`：每个补丁对应目标文件和一个稳定的已应用标记。
-安装器据此判断补丁是否已经应用过，不依赖"反向能否应用"这种不可靠的判据。
+桌面补丁来自桌面基线；Android 变体不是重新 diff，而是把桌面补丁**移植**到
+Android 基线上再 diff，因此两个平台的改动内容必然一致，只有上下文不同。
+
+每个补丁生成后都自检：把它重新落到原版上，结果必须逐字节等于结果树，否则
+生成中止。`markers.txt` 里的已应用标记由生成器从补丁新增行里自动挑选，
+取一条原版中不存在的行。
+
+带上 `--djui-modern` 时，生成器会额外为 djui_modern 改过的目标产出
+`.djui_modern.patch` 变体。
 
 ## 安装器
 
@@ -79,10 +90,14 @@ python3 scripts/make_patches.py \
 --root DIR
 --url URL
 --no-submodule
+--djui_modern
 --dry-run
 --revert
 [分支]
 ```
+
+`--djui_modern` 表示目标源码树里已经装了 djui_modern，这时改用它的专用
+补丁（`Makefile` / `Android.mk` 的 `SRC_DIRS` 行两边都要改）。
 
 模块随整个仓库挂载（或手动放置）到目标源码树，补丁由 `install.sh` 从模块目录
 读取并应用。安装结束后 `scripts/add_iquedx_lang.sh` 会把模块的语言键写进目标树的
