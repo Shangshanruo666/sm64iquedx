@@ -1,22 +1,66 @@
-name: Build Chinese Coop with djui_modern
+name: Build
 
+# 一条流水线覆盖全部平台。
+#
+#   linux       ubuntu-22.04       x86_64
+#   windows     windows-latest     x86_64
+#   macos       macos-latest       arm64
+#   android     ubuntu-22.04       arm64-v8a / x86_64 → apk
+#
+# 编译选项由 workflow_dispatch 的输入拼出（见下面 on / env）：
+#   上游      汉化版 | 原版
+#   前端入口  开启 | 关闭（关闭即不安装 sm64iquedx，主菜单没有"神游豪华版"入口）
+#   djui_modern 开启 | 关闭
+# push / PR 触发时三个输入不存在，走默认「汉化版 + 前端 + djui_modern」。
+#
+# djui_modern 自带字体，原版上游也能装。
+# sm64iquedx 的补丁以汉化版上游为基线，原版上游装不上，
+# 所以选「原版」时必须关闭「前端入口」。
 on:
   workflow_dispatch:
+    inputs:
+      upstream:
+        description: '上游仓库'
+        type: choice
+        default: 汉化版
+        options:
+          - 汉化版
+          - 原版
+      frontend:
+        description: '应用前端入口补丁（主菜单 → 神游豪华版）'
+        type: boolean
+        default: true
+      djui_modern:
+        description: '应用 djui_modern 界面模块（仅汉化版上游）'
+        type: boolean
+        default: true
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+# ── 编译选项（所有 job 共用）─────────────────────────────────────────────────
+# github.event.inputs 在 push/PR 下可用默认值兜底，且值始终是字符串。
+# 真分支使用非空串，避免空串被 || 当成假值。
 env:
   DJUI_MODERN_REF: main
+  IQDX_CHINESE: ${{ github.event.inputs.upstream || '汉化版' }}
+  IQDX_FRONTEND: ${{ github.event.inputs.frontend || 'true' }}
+  IQDX_DJUI: ${{ github.event.inputs.djui_modern || 'true' }}
 
 jobs:
+  # ── Linux x86_64 ────────────────────────────────────────────────────────────
   build-linux:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: Shangshanruo666/sm64coopdx-Chinese
-          ref: Substitution-Version
+          repository: ${{ env.IQDX_CHINESE == '汉化版' && 'Shangshanruo666/sm64coopdx-Chinese' || 'coop-deluxe/sm64coopdx' }}
+          ref: ${{ env.IQDX_CHINESE == '汉化版' && 'Substitution-Version' || 'main' }}
           path: sm64coopdx
 
       - name: Checkout sm64iquedx
@@ -24,19 +68,29 @@ jobs:
         with:
           path: sm64iquedx
 
-      - name: Install dependencies
+      - name: 安装依赖
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential git curl make python3 \
             libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip
 
-      - name: Install djui_modern
+      - name: 校验编译选项
+        run: |
+          if [ "$IQDX_CHINESE" != '汉化版' ] && [ "$IQDX_FRONTEND" = 'true' ]; then
+            echo "::error::sm64iquedx 的补丁以汉化版上游为基线，原版上游装不上。请关闭「前端入口」，或把「上游仓库」改回汉化版"
+            exit 1
+          fi
+          echo "上游：$IQDX_CHINESE ｜ 前端入口：$IQDX_FRONTEND ｜ djui_modern：$IQDX_DJUI"
+
+      - name: 安装 djui_modern
+        if: env.IQDX_DJUI == 'true'
         working-directory: sm64coopdx
         run: |
           curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
             | bash -s "${DJUI_MODERN_REF}"
 
-      - name: Install sm64iquedx
+      - name: 安装 sm64iquedx
+        if: env.IQDX_FRONTEND == 'true'
         working-directory: sm64coopdx
         run: |
           mkdir -p src/pc/sm64iquedx
@@ -44,10 +98,11 @@ jobs:
           rm -rf src/pc/sm64iquedx/.git
           sh src/pc/sm64iquedx/install.sh --no-submodule
 
-      - name: Build
+      - name: 编译
         working-directory: sm64coopdx
         run: make -j"$(nproc)"
 
+  # ── Windows x86_64 ──────────────────────────────────────────────────────────
   build-windows:
     runs-on: windows-latest
     defaults:
@@ -56,8 +111,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: Shangshanruo666/sm64coopdx-Chinese
-          ref: Substitution-Version
+          repository: ${{ env.IQDX_CHINESE == '汉化版' && 'Shangshanruo666/sm64coopdx-Chinese' || 'coop-deluxe/sm64coopdx' }}
+          ref: ${{ env.IQDX_CHINESE == '汉化版' && 'Substitution-Version' || 'main' }}
           path: sm64coopdx
 
       - name: Checkout sm64iquedx
@@ -70,33 +125,47 @@ jobs:
           msystem: mingw64
           update: true
           install: >-
-            git make zip unzip curl python3
+            git make zip unzip curl python3 patch
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-glew
             mingw-w64-x86_64-SDL2
 
-      - name: Install djui_modern
+      - name: 校验编译选项
+        run: |
+          if [ "$IQDX_CHINESE" != '汉化版' ] && [ "$IQDX_FRONTEND" = 'true' ]; then
+            echo "::error::sm64iquedx 的补丁以汉化版上游为基线，原版上游装不上。请关闭「前端入口」，或把「上游仓库」改回汉化版"
+            exit 1
+          fi
+          echo "上游：$IQDX_CHINESE ｜ 前端入口：$IQDX_FRONTEND ｜ djui_modern：$IQDX_DJUI"
+
+      - name: 安装 djui_modern
+        if: env.IQDX_DJUI == 'true'
         working-directory: sm64coopdx
         run: |
           curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
             | bash -s "${DJUI_MODERN_REF}"
 
-      - name: Install sm64iquedx
+      - name: 安装 sm64iquedx
+        if: env.IQDX_FRONTEND == 'true'
         working-directory: sm64coopdx
         run: |
-          sh ../sm64iquedx/install.sh --root . --no-submodule
+          mkdir -p src/pc/sm64iquedx
+          cp -r ../sm64iquedx/. src/pc/sm64iquedx/
+          rm -rf src/pc/sm64iquedx/.git
+          sh src/pc/sm64iquedx/install.sh --no-submodule
 
-      - name: Build
+      - name: 编译
         working-directory: sm64coopdx
         run: make -j"$(nproc)"
 
+  # ── macOS arm64 ─────────────────────────────────────────────────────────────
   build-macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: Shangshanruo666/sm64coopdx-Chinese
-          ref: Substitution-Version
+          repository: ${{ env.IQDX_CHINESE == '汉化版' && 'Shangshanruo666/sm64coopdx-Chinese' || 'coop-deluxe/sm64coopdx' }}
+          ref: ${{ env.IQDX_CHINESE == '汉化版' && 'Substitution-Version' || 'main' }}
           path: sm64coopdx
 
       - name: Checkout sm64iquedx
@@ -104,33 +173,47 @@ jobs:
         with:
           path: sm64iquedx
 
-      - name: Install dependencies
+      - name: 安装依赖
         run: brew install make pkg-config sdl2 glew coreutils curl
 
-      - name: Install djui_modern
+      - name: 校验编译选项
+        run: |
+          if [ "$IQDX_CHINESE" != '汉化版' ] && [ "$IQDX_FRONTEND" = 'true' ]; then
+            echo "::error::sm64iquedx 的补丁以汉化版上游为基线，原版上游装不上。请关闭「前端入口」，或把「上游仓库」改回汉化版"
+            exit 1
+          fi
+          echo "上游：$IQDX_CHINESE ｜ 前端入口：$IQDX_FRONTEND ｜ djui_modern：$IQDX_DJUI"
+
+      - name: 安装 djui_modern
+        if: env.IQDX_DJUI == 'true'
         working-directory: sm64coopdx
         run: |
           curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
             | bash -s "${DJUI_MODERN_REF}"
 
-      - name: Install sm64iquedx
+      - name: 安装 sm64iquedx
+        if: env.IQDX_FRONTEND == 'true'
         working-directory: sm64coopdx
         run: |
-          sh ../sm64iquedx/install.sh --root . --no-submodule
+          mkdir -p src/pc/sm64iquedx
+          cp -r ../sm64iquedx/. src/pc/sm64iquedx/
+          rm -rf src/pc/sm64iquedx/.git
+          sh src/pc/sm64iquedx/install.sh --no-submodule
 
-      - name: Build
+      - name: 编译
         working-directory: sm64coopdx
         run: |
           export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           gmake OSX_BUILD=1 -j"$(sysctl -n hw.ncpu)"
 
+  # ── Android ─────────────────────────────────────────────────────────────────
   build-android:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: Shangshanruo666/sm64coopdx-Chinese-Android
-          ref: main
+          repository: ${{ env.IQDX_CHINESE == '汉化版' && 'Shangshanruo666/sm64coopdx-Chinese-Android' || 'ManIsCat2/sm64coopdx' }}
+          ref: ${{ env.IQDX_CHINESE == '汉化版' && 'Substitution-Version' || 'android' }}
           path: sm64coopdx
 
       - name: Checkout sm64iquedx
@@ -138,24 +221,34 @@ jobs:
         with:
           path: sm64iquedx
 
-      - name: Install Java
+      - name: 安装 Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install dependencies
+      - name: 安装依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git curl make python3 zip unzip
+          sudo apt-get install -y build-essential git curl make python3 zip unzip patch
 
-      - name: Install djui_modern
+      - name: 校验编译选项
+        run: |
+          if [ "$IQDX_CHINESE" != '汉化版' ] && [ "$IQDX_FRONTEND" = 'true' ]; then
+            echo "::error::sm64iquedx 的补丁以汉化版上游为基线，原版上游装不上。请关闭「前端入口」，或把「上游仓库」改回汉化版"
+            exit 1
+          fi
+          echo "上游：$IQDX_CHINESE ｜ 前端入口：$IQDX_FRONTEND ｜ djui_modern：$IQDX_DJUI"
+
+      - name: 安装 djui_modern
+        if: env.IQDX_DJUI == 'true'
         working-directory: sm64coopdx
         run: |
           curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
             | bash -s "${DJUI_MODERN_REF}" --android
 
-      - name: Install sm64iquedx
+      - name: 安装 sm64iquedx
+        if: env.IQDX_FRONTEND == 'true'
         working-directory: sm64coopdx
         run: |
           mkdir -p src/pc/sm64iquedx
@@ -163,7 +256,7 @@ jobs:
           rm -rf src/pc/sm64iquedx/.git
           sh src/pc/sm64iquedx/install.sh --android --no-submodule
 
-      - name: Build
+      - name: 编译
         working-directory: sm64coopdx
         run: |
           make TOUCH_CONTROLS=1 -j"$(nproc)"
