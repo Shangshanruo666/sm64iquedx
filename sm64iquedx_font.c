@@ -1,5 +1,6 @@
 // CJK glyph decoding and display-list rendering.
 
+#include <stdbool.h>
 #include <ultra64.h>
 #include <string.h>
 

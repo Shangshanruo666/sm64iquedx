@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include "sm64iquedx.h"
 
 static bool sTextPackWanted = true;

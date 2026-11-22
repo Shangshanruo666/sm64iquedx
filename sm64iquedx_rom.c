@@ -1,5 +1,6 @@
 // Reads the iQue text pack from the player's own ROM.
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

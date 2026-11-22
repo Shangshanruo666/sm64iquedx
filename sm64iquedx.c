@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include "sm64iquedx.h"
 #include "sm64iquedx_rom.h"
 #include "sm64iquedx_state.h"

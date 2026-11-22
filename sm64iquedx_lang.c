@@ -1,3 +1,5 @@
+#include <stdbool.h>
+
 #include "sm64iquedx_lang.h"
 #include "pc/djui/djui_language.h"
 

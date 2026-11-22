@@ -1,5 +1,6 @@
 // Applies localised textures and gauge geometry in place.
 
+#include <stdbool.h>
 #include "sm64iquedx_textures.h"
 
 #include <string.h>
