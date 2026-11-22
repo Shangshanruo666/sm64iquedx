@@ -1,167 +1,131 @@
-**English** | [简体中文](LAYOUT.md)
+[English](LAYOUT.en.md) | **简体中文**
 
 # Repository layout
 
-This repository stores source changes, patches, module sources, and platform differences. It does not carry a full
-copy of upstream sm64coopdx and does not carry a ROM.
+## Module source
 
-## Module boundaries
+The repository root is the module source directory. Installation places it at:
 
-`module/iquedx/` holds the module sources installed into `src/pc/iquedx/`:
+```text
+src/pc/sm64iquedx/
+```
 
-| File | Responsibility |
+Module files can be edited and patched independently. The repository does not
+store complete modified upstream files.
+
+| Path | Responsibility |
 | --- | --- |
-| `iquedx_session.c` | Startup, ROM asset loading, level transitions, and public API |
-| `iquedx_config.c` / `.h` | Reads and writes `iquedx.cfg` |
-| `iquedx_menu.c` | Main-menu entry and second-level settings panel |
-| `iquedx_lang.c` / `.h` | English and Chinese module UI strings |
-| `iquedx.h` | Public module interface |
+| `sm64iquedx.c` | lifecycle, ROM state, and level hooks |
+| `sm64iquedx.h` | module interface |
+| `sm64iquedx_state.h` | pure predicate for enabling the text pack |
+| `sm64iquedx_config.c` | configuration accessors |
+| `sm64iquedx_font.c` | Chinese and coloured HUD glyph rendering |
+| `sm64iquedx_rom.c` | iQue ROM resource parsing |
+| `sm64iquedx_rom_finder.cpp` | ROM lookup and MD5 validation |
+| `sm64iquedx_unicode.c` | UTF-8 and engine text conversion |
+| `sm64iquedx_textures.c` | localised textures and gauge geometry |
+| `sm64iquedx_text.c` | course-name decoration stripping |
+| `sm64iquedx_djui.c` | settings entry |
+| `sm64iquedx_settings.c` | secondary menu |
+| `sm64iquedx_lang.c` | module language lookup |
+| `sm64iquedx_intro_data.c` | title-screen display lists |
+| `data/` | encoding tables and generated data |
+| `text/` | fixed labels and dialog index |
 
-Upstream files keep only lifecycle hooks: startup, ROM asset loading, level initialization, and an optional main-menu
-entry. All other behavior lives inside the module. Module sources are copied by the root `install.sh` and
-`scripts/apply_patches.sh`; no patch is generated for them.
+## Patches
 
-```
-src/                        full copies of modified upstream files, mirroring upstream paths (patch input tree)
-module/iquedx/              module sources installed into upstream src/pc/iquedx/
-patches/0001~0007*.patch    shared and optional frontend patches
-patches/0008-android.patch  Android platform delta
-patches/markers.txt         applied-state markers for the module installer
-patches/cn_extra/           full copies of new files absent upstream
-install.sh                  module installer
-scripts/build.sh            clones upstream, applies patches, builds, and packages
-platform/                   platform and package build scripts
-docs/                       design notes
-upstream.txt                upstream repo and commit baseline
-```
+Patch names follow `djui_modern`:
 
-## Installation and build entry points
-
-| Entry point | Responsibility |
-| --- | --- |
-| `install.sh` | Installs module sources, patches, new files, and language strings into an existing sm64coopdx tree; supports `--android`, `--root`, `--no-submodule`, `--no-frontend`, `--dry-run`, and `--revert` |
-| `scripts/build.sh` | Clones upstream from `upstream.txt`, applies patches and module sources, builds, and calls `platform/` packaging |
-| `scripts/apply_patches.sh` | Patch and module applier used by the build flow; repeated runs are safe |
-
-The module installer follows `djui_modern`: locate the source tree, place the module, use `markers.txt` for patch
-state, try `git apply` before `patch --fuzz=0/2`, and verify markers after applying. Full builds and packaging no
-longer belong to the root `install.sh`.
-
-## Deciding modified, module, and new files
-
-Classification is made against the upstream baseline:
-
-| Type | Location | Application |
-| --- | --- | --- |
-| Modified upstream file | `src/` | `scripts/gen_all_patches.sh` generates `0001`~`0007` |
-| New module source | `module/iquedx/` | Installer copies it to `src/pc/iquedx/` |
-| New resource or rendering source | `patches/cn_extra/` | Per-file gap filling |
-| Android platform difference | Three-way merge in `scripts/gen_platform_patches.py` | Generates `0008-android.patch` |
-| Distribution-specific difference | `platform/<name>/` | Called by `scripts/build.sh` |
-
-Local `git status` is not a criterion. `upstream.txt` declares four baselines: PC, localised PC, Android, and
-localised Android.
-
-## src/
-
-Mirrors the upstream directory structure and holds **only modified files**:
-
-```
-sm64iquedx/src/src/game/print.c     ← upstream src/game/print.c
-sm64iquedx/src/src/pc/pc_main.c     ← upstream src/pc/pc_main.c
-sm64iquedx/src/Makefile             ← upstream root Makefile
+```text
+patches/01-Makefile.patch
+patches/02-pc_main.c.patch
+patches/27-Android.mk.android.patch
+patches/markers.txt
 ```
 
-Rules:
+The number defines application order. A `.android.patch` variant is generated
+only when the desktop and Android content of that file actually differs. When
+the two are identical, a single generic patch serves both platforms and the
+Android installer picks the variant when one exists and the generic patch
+otherwise.
 
-1. A relative path under `src/` maps directly to the upstream root.
-2. Store complete post-edit files, not fragments.
-3. Files identical to the baseline do not belong here.
-4. Edit `src/` first; `patches/0001`~`0007` are generated, never hand-written.
-5. Module sources belong in `module/iquedx/`; new resource and rendering files belong in `patches/cn_extra/`.
+Patches contain build wiring, lifecycle hooks, text rendering entry points,
+config entries, and the DJUI entry. Module implementation files ship with the
+repository and are not embedded in patches.
 
-## patches/
+### Generating patches
 
-- Naming: `NNNN-group-role.patch`, flat; the four-digit number determines application order.
-- Eight patches: `0001`~`0006` core changes, `0007` optional frontend, `0008-android.patch` Android delta.
-- `0001` is desktop-only; `0008-android.patch` is Android-only; `markers.txt` controls the rest.
-- `0001`~`0007` are generated by `scripts/gen_all_patches.sh`; `0008-android.patch` by
-  `scripts/gen_platform_patches.py`.
-- `markers.txt` records patch name, target file, applied-state marker, and platform scope.
-- `cn_extra/` holds large glyph tables, generated artefacts, and new rendering sources; it fills gaps only.
+Patches are produced by diffing a clean upstream baseline against a patched
+result tree. Desktop and Android use their own baselines, so one platform is
+never compared against the other platform's result.
 
-Patches are checked before application. The generator or verification tree fails when the target has drifted from
-`upstream.txt`. Android's `Makefile` and `src/pc/pc_main.c` are skipped in the shared groups; the platform patch
-supplies their final state.
-
-## Language strings
-
-Upstream `lang/*.ini` files differ in line numbers and shipped entries. The generator excludes the whole `lang/`
-prefix; `scripts/add_lang_strings.sh` inserts strings by key and repeated runs make no changes:
-
-```bash
-scripts/add_lang_strings.sh <upstream root> [--check]
+```sh
+python3 scripts/make_patches.py \
+  --desktop-upstream /path/to/sm64coopdx-Chinese-Unmodified \
+  --desktop-current  /path/to/desktop-result \
+  --android-upstream  /path/to/sm64coopdx-Chinese-Android-Unmodified \
+  --android-current   /path/to/android-result \
+  --out patches
 ```
 
-It handles `lang/English.ini` and `lang/Chinese.ini` only. Existing keys are skipped, the `Spanish` anchor determines
-the insertion point, and a missing anchor is an error.
+The generator also writes `markers.txt`: every patch maps to a target file and
+a stable marker. The installer uses that to decide whether a patch is already
+applied, which is more reliable than asking whether the patch can be reversed.
 
-## Platform delta patch
+## Installer
 
-`0008-android.patch` covers `Android.mk`, `Makefile`, and `src/pc/pc_main.c`:
+`install.sh` uses the same options and patch flow as `djui_modern`:
 
-1. The two context-drift files receive a three-way-merged final state.
-2. `Android.mk` adds `src/pc/iquedx` to `SRC_DIRS` so ndk-build compiles the module.
+```text
+--android
+--root DIR
+--url URL
+--no-submodule
+--dry-run
+--revert
+[branch]
+```
 
-`gen_platform_patches.py` compares the per-file delta computed from both Android upstreams and fails if they differ.
-The exclusion list exists in `EXCLUDED` and `scripts/apply_patches.sh`; the generator asserts they match.
+The module is mounted (or placed) into the target tree as a whole; `install.sh`
+reads the patches from the module directory and applies them. Afterwards
+`scripts/add_iquedx_lang.sh`
+writes the module's language keys into the target tree's `lang/Chinese.ini` and
+`lang/English.ini`. Other languages are covered by the `djui_language_get()`
+fallback to English.ini and need no changes.
 
-## Optional patch: 0007-djui-frontend.patch
+## Workflow
 
-Only `src/pc/djui/djui_panel_menu_options.c` is changed, adding the "IQue Deluxe" entry. Its second-level panel
-contains the "Chinese Font (iQue)" switch and the module language selector. Without this patch, settings remain
-available through `iquedx.cfg`.
+`.github/workflows/build-total.yml` performs the same sequence for each target:
 
-`--no-frontend` skips this patch. The build entry uses `--frontend` to enable it; otherwise
-`djui_panel_menu_options.c` stays stock.
+1. Check out the Chinese upstream.
+2. Run the `djui_modern` installer.
+3. Run this module's installer.
+4. Build the game.
 
-## scripts/
+Each module keeps its own patches and markers.
 
-| Script | Purpose |
-| --- | --- |
-| `apply_patches.sh <target> <upstream root> [--frontend]` | Applies patches in order, copies module sources, fills `cn_extra/`, and inserts language strings |
-| `add_lang_strings.sh <upstream root> [--check]` | Inserts the Chinese language-list entry into `lang/*.ini` |
-| `gen_all_patches.sh <upstream baseline>` | Generates `0001`~`0007` and `markers.txt`; asserts complete, non-overlapping groups |
-| `gen_platform_patches.py` | Regenerates `0008-android.patch` and verifies both Android upstreams |
-| `gen_patches.sh` | Single-patch generator filtered by path prefix |
-| `test_build_args.sh` | Offline `scripts/build.sh` argument self-test with stubbed git / make / gradle |
-| `check_patch_integrity.py` | Offline checks for hunk counts, referenced `cn_*.h` files, and `cn_extra/` overlap |
-| `preflight_android.sh` | Checks patch application against real Android baselines |
+## Editing upstream hooks
 
-## platform/
+Upstream hooks are edited directly in the **source tree that already has the
+module installed**. That tree is the generator's `--current` input, so no
+extra directory is needed:
 
-Platform and package-specific build scripts live one directory per target. `scripts/build.sh` calls
-`DEBIAN/mkdeb.sh`, `rpm/mkrpm.sh`, `makepkg` in `pacman/`, `darwin/mkmac.sh`, `windows/mkexe.sh`,
-`portable/mkzip.sh`, or prints the `freedesktop/install.sh` command according to `--package`.
+```sh
+git clone <upstream> work && cd work
+mkdir -p src/pc/sm64iquedx
+cp -r <this repository>/. src/pc/sm64iquedx/
+sh src/pc/sm64iquedx/install.sh --no-submodule
 
-Packaging scripts consume the executable, resources, language files, and libraries already collected in `dist/`;
-they do not clone upstream or apply patches. Arch's `PKGBUILD` carries no sources and the RPM spec has no `%prep` /
-`%build`; the Windows wizard is generated with Inno Setup.
+# edit the hooks in src/... and text/... here
 
-## GitHub Actions
+python <this repository>/scripts/make_patches.py   --upstream <clean upstream baseline>   --upstream-android <clean Android upstream baseline>   --current .   --out <this repository>/patches
+```
 
-One `build.yml` covers Linux x86_64/aarch64, Windows, both macOS architectures, and Android. Build and packaging
-commands call `scripts/build.sh`; offline script checks run locally rather than in the pipeline.
+`Android.mk` only exists on the Android branch, while the patch set has to
+cover both platforms, so the workspace also holds an edited `Android.mk` (the
+Android baseline plus the module source directory). That is what lets the
+generator produce `27-Android.mk.android.patch`.
 
-`workflow_dispatch` selects the upstream, frontend entry, and `djui_modern`. `djui_modern` depends on
-`src/pc/djui/cn_glyphs.h` from the localised upstream, so "stock upstream + `-d`" is rejected during argument
-validation.
-
-## Maintenance constraints
-
-- Behavior that can live inside the module does not add a new upstream source change.
-- Module sources, new files, and upstream patches are maintained separately.
-- After editing `src/`, regenerate `0001`~`0007` and `markers.txt`.
-- After editing Android platform files, regenerate `0008-android.patch` and run platform verification.
-- After editing installers or build entry points, run `sh -n`, argument self-tests, and clean-tree install/revert tests.
-- Release tag notes state the corresponding upstream commit and enabled options.
+The workspace does not need to be version controlled and can live anywhere.
+Delete it once the patches are published; the shipped form of the upstream
+hooks is `patches/`.

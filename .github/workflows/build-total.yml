@@ -1,0 +1,171 @@
+name: Build Chinese Coop with djui_modern
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  DJUI_MODERN_REF: main
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Shangshanruo666/sm64coopdx-Chinese
+          ref: Substitution-Version
+          path: sm64coopdx
+
+      - name: Checkout sm64iquedx
+        uses: actions/checkout@v4
+        with:
+          path: sm64iquedx
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl make python3 \
+            libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev zip
+
+      - name: Install djui_modern
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
+            | bash -s "${DJUI_MODERN_REF}"
+
+      - name: Install sm64iquedx
+        working-directory: sm64coopdx
+        run: |
+          mkdir -p src/pc/sm64iquedx
+          cp -r ../sm64iquedx/. src/pc/sm64iquedx/
+          rm -rf src/pc/sm64iquedx/.git
+          sh src/pc/sm64iquedx/install.sh --no-submodule
+
+      - name: Build
+        working-directory: sm64coopdx
+        run: make -j"$(nproc)"
+
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Shangshanruo666/sm64coopdx-Chinese
+          ref: Substitution-Version
+          path: sm64coopdx
+
+      - name: Checkout sm64iquedx
+        uses: actions/checkout@v4
+        with:
+          path: sm64iquedx
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: mingw64
+          update: true
+          install: >-
+            git make zip unzip curl python3
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-glew
+            mingw-w64-x86_64-SDL2
+
+      - name: Install djui_modern
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
+            | bash -s "${DJUI_MODERN_REF}"
+
+      - name: Install sm64iquedx
+        working-directory: sm64coopdx
+        run: |
+          sh ../sm64iquedx/install.sh --root . --no-submodule
+
+      - name: Build
+        working-directory: sm64coopdx
+        run: make -j"$(nproc)"
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Shangshanruo666/sm64coopdx-Chinese
+          ref: Substitution-Version
+          path: sm64coopdx
+
+      - name: Checkout sm64iquedx
+        uses: actions/checkout@v4
+        with:
+          path: sm64iquedx
+
+      - name: Install dependencies
+        run: brew install make pkg-config sdl2 glew coreutils curl
+
+      - name: Install djui_modern
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
+            | bash -s "${DJUI_MODERN_REF}"
+
+      - name: Install sm64iquedx
+        working-directory: sm64coopdx
+        run: |
+          sh ../sm64iquedx/install.sh --root . --no-submodule
+
+      - name: Build
+        working-directory: sm64coopdx
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          gmake OSX_BUILD=1 -j"$(sysctl -n hw.ncpu)"
+
+  build-android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Shangshanruo666/sm64coopdx-Chinese-Android
+          ref: main
+          path: sm64coopdx
+
+      - name: Checkout sm64iquedx
+        uses: actions/checkout@v4
+        with:
+          path: sm64iquedx
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl make python3 zip unzip
+
+      - name: Install djui_modern
+        working-directory: sm64coopdx
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/Shangshanruo666/djui_modern/${DJUI_MODERN_REF}/install.sh" \
+            | bash -s "${DJUI_MODERN_REF}" --android
+
+      - name: Install sm64iquedx
+        working-directory: sm64coopdx
+        run: |
+          mkdir -p src/pc/sm64iquedx
+          cp -r ../sm64iquedx/. src/pc/sm64iquedx/
+          rm -rf src/pc/sm64iquedx/.git
+          sh src/pc/sm64iquedx/install.sh --android --no-submodule
+
+      - name: Build
+        working-directory: sm64coopdx
+        run: |
+          make TOUCH_CONTROLS=1 -j"$(nproc)"
+          cd android
+          ./gradlew assembleRelease

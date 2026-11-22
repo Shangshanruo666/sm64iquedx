@@ -2,144 +2,133 @@
 
 # 仓库布局
 
-本仓库只存放源码改动、补丁、模块源码和平台差异，不存放上游 sm64coopdx 全量源码，也不存放 ROM。
+## 模块源码
 
-## 模块边界
+仓库根目录是本模块的源码目录，安装到目标源码树后的位置为：
 
-`module/iquedx/` 是模块源码，安装到目标源码树的 `src/pc/iquedx/`：
+```text
+src/pc/sm64iquedx/
+```
 
-| 文件 | 职责 |
+模块源码可以单独编辑和生成补丁，仓库里不保存修改后的完整上游文件。
+
+目录职责：
+
+| 路径 | 职责 |
 | --- | --- |
-| `iquedx_session.c` | 初始化、ROM 资源装载、关卡切换和公开接口 |
-| `iquedx_config.c` / `.h` | 读写 `iquedx.cfg` |
-| `iquedx_menu.c` | 主菜单入口和二级设置面板 |
-| `iquedx_lang.c` / `.h` | 模块英文/中文界面文案 |
-| `iquedx.h` | 模块公共接口 |
+| `sm64iquedx.c` | 初始化、ROM 状态、关卡载入和关闭 |
+| `sm64iquedx.h` | 模块对外接口 |
+| `sm64iquedx_state.h` | 文本包启用条件的纯函数 |
+| `sm64iquedx_config.c` | 配置项读写 |
+| `sm64iquedx_font.c` | 中文和彩色 HUD 字形 |
+| `sm64iquedx_rom.c` | 神游 ROM 资源解析 |
+| `sm64iquedx_rom_finder.cpp` | ROM 查找、MD5 校验和用户目录复制 |
+| `sm64iquedx_unicode.c` | UTF-8 与引擎文本转换 |
+| `sm64iquedx_textures.c` | 贴图与能量表几何覆盖 |
+| `sm64iquedx_text.c` | 课程名装饰剥离 |
+| `sm64iquedx_djui.c` | 设置页入口 |
+| `sm64iquedx_settings.c` | 二级菜单 |
+| `sm64iquedx_lang.c` | 模块语言键查询 |
+| `sm64iquedx_intro_data.c` | 标题画面显示列表 |
+| `data/` | 编码映射、字库约束和界面数据 |
+| `text/` | 固定标签与对话索引 |
 
-原版源码只保留生命周期钩子：启动、资源装载完成、关卡初始化和可选主菜单入口。其余行为在模块内实现。模块源码不生成补丁，由根 `install.sh` 和 `scripts/apply_patches.sh` 复制到目标树。
+## 上游补丁
 
-```
-src/                        被改过的上游文件完整副本，路径与上游逐级一致（补丁输入树）
-module/iquedx/              模块源码，安装到上游 src/pc/iquedx/
-patches/0001~0007*.patch    桌面与 Android 共用、可选前端的分组补丁
-patches/0008-android.patch   Android 平台增量
-patches/markers.txt         模块安装器的补丁状态判据
-patches/cn_extra/           上游不存在的新增文件完整副本
-install.sh                  模块安装器
-scripts/build.sh            克隆上游、应用补丁、编译、打包
-platform/                   特定平台和发行包的构建脚本
-docs/                       设计说明
-upstream.txt                补丁基线（上游仓库与 commit）
-```
+补丁使用与 `djui_modern` 相同的命名：
 
-## 安装与构建入口
-
-| 入口 | 职责 |
-| --- | --- |
-| `install.sh` | 把模块源码、补丁、新增资源和语言条目安装到已有 sm64coopdx 源码树；支持 `--android`、`--root`、`--no-submodule`、`--no-frontend`、`--dry-run`、`--revert` |
-| `scripts/build.sh` | 从 `upstream.txt` 拉取上游、应用补丁与模块源码、编译并调用 `platform/` 打包 |
-| `scripts/apply_patches.sh` | 构建流程使用的补丁与模块应用器，重复执行安全 |
-
-模块安装器仿照 `djui_modern`：定位源码树、放置模块、按 `markers.txt` 判断补丁状态、先尝试 `git apply` 再尝试 `patch --fuzz=0/2`，并在应用后用标记复核。完整构建与打包不再由根 `install.sh` 承担。
-
-## 判据：改动、模块与新增
-
-一个文件属于哪一类，按上游基线判定：
-
-| 类型 | 位置 | 应用方式 |
-| --- | --- | --- |
-| 改动上游已有文件 | `src/` | `scripts/gen_all_patches.sh` 生成 `0001`~`0007` |
-| 模块新增源码 | `module/iquedx/` | 安装器复制到 `src/pc/iquedx/` |
-| 上游不存在的资源与渲染源码 | `patches/cn_extra/` | 逐文件补缺复制 |
-| Android 平台差异 | `scripts/gen_platform_patches.py` 三方合并 | 生成 `0008-android.patch` |
-| 特定发行包差异 | `platform/<name>/` | `scripts/build.sh` 按需调用 |
-
-本地 `git status` 不能作为判据；`upstream.txt` 声明了 PC、PC 汉化版、Android 和 Android 汉化版四套基线。
-
-## src/
-
-镜像上游目录结构，只放**被改过的文件**：
-
-```
-sm64iquedx/src/src/game/print.c     ← 上游 src/game/print.c
-sm64iquedx/src/src/pc/pc_main.c     ← 上游 src/pc/pc_main.c
-sm64iquedx/src/Makefile             ← 上游根目录 Makefile
+```text
+patches/01-Makefile.patch
+patches/02-pc_main.c.patch
+patches/27-Android.mk.android.patch
+patches/markers.txt
 ```
 
-规则：
+文件名中的数字是应用顺序。桌面与 Android 内容不同的原版文件才生成
+`.android.patch` 变体；内容相同的文件只有一份通用补丁，Android 安装时按
+"有变体用变体、否则用通用版"的规则取用。
 
-1. `src/` 下的相对路径直接对应上游根目录路径。
-2. 保存改完之后的完整文件，不保存片段。
-3. 与基线相同的文件不入库。
-4. 改代码先改 `src/`，`patches/0001`~`0007` 由生成器输出，不手工修改。
-5. 模块源码放 `module/iquedx/`，新增资源与渲染文件放 `patches/cn_extra/`。
+补丁只包含构建接线、生命周期调用、文本渲染入口、配置项和 DJUI 入口，
+不包含模块实现文件。
 
-## patches/
+### 生成补丁
 
-- 命名：`NNNN-分组-职责.patch`，平铺，四位编号决定应用顺序。
-- 8 个补丁：`0001`~`0006` 核心改动、`0007` 可选入口、`0008-android.patch` Android 增量。
-- `0001` 是桌面专用；`0008-android.patch` 只应用于 Android；其余按 `markers.txt` 的平台字段处理。
-- `0001`~`0007` 由 `scripts/gen_all_patches.sh` 从 `src/` 生成；`0008-android.patch` 由 `scripts/gen_platform_patches.py` 生成。
-- `markers.txt` 记录补丁名、目标文件、已应用标记和适用平台，由生成器固定输出。
-- `cn_extra/` 收录大体积字形表、生成产物和新增渲染源码，按文件补缺，不覆盖目标已有文件。
+补丁由两个树对比生成：一个是干净的上游基线，一个是打完补丁后的结果树。
+桌面和 Android 各用各自的上游基线，避免用一个平台的基线去比另一个平台的
+结果。
 
-应用前先检查补丁；目标基线与 `upstream.txt` 漂移时，生成器会报错或校验树会失败。Android 的 `Makefile` 与 `src/pc/pc_main.c` 由平台补丁给出终态，共用补丁应用时跳过这两个文件。
-
-## 语言字符串
-
-`lang/*.ini` 只需加入 `Chinese`，但各上游的行号与自带条目不同。生成器排除整个 `lang/` 前缀，字符串由 `scripts/add_lang_strings.sh` 按键插入，重复执行无改动：
-
-```bash
-scripts/add_lang_strings.sh <上游根目录> [--check]
+```sh
+python3 scripts/make_patches.py \
+  --desktop-upstream /path/to/sm64coopdx-Chinese-Unmodified \
+  --desktop-current  /path/to/desktop-result \
+  --android-upstream  /path/to/sm64coopdx-Chinese-Android-Unmodified \
+  --android-current   /path/to/android-result \
+  --out patches
 ```
 
-脚本只处理 `lang/English.ini` 与 `lang/Chinese.ini`；键已存在时跳过，锚点 `Spanish` 存在时插在其后，锚点缺失时报错退出。
+生成器同时写出 `markers.txt`：每个补丁对应目标文件和一个稳定的已应用标记。
+安装器据此判断补丁是否已经应用过，不依赖"反向能否应用"这种不可靠的判据。
 
-## 平台增量补丁
+## 安装器
 
-`0008-android.patch` 覆盖 `Android.mk`、`Makefile`、`src/pc/pc_main.c`：
+`install.sh` 的参数、源码树定位、子模块挂载、补丁分级应用、回滚和 dry-run
+流程与 `djui_modern` 一致：
 
-1. 两个 Android 基线上下文漂移文件由三方合并提供终态。
-2. `Android.mk` 的 `SRC_DIRS` 加入 `src/pc/iquedx`，使 ndk-build 编译模块。
+```text
+--android
+--root DIR
+--url URL
+--no-submodule
+--dry-run
+--revert
+[分支]
+```
 
-`gen_platform_patches.py` 逐文件比对两个 Android 上游算出的增量，不同则报错。排除列表同时存在于 `EXCLUDED` 和 `scripts/apply_patches.sh`，生成脚本断言两者一致。
+模块随整个仓库挂载（或手动放置）到目标源码树，补丁由 `install.sh` 从模块目录
+读取并应用。安装结束后 `scripts/add_iquedx_lang.sh` 会把模块的语言键写进目标树的
+`lang/Chinese.ini` 和 `lang/English.ini`；其余语言由 `djui_language_get()`
+回退到 English.ini，不需要改动。
 
-## 可选补丁：0007-djui-frontend.patch
+## 上游版本
 
-只修改 `src/pc/djui/djui_panel_menu_options.c`，加入「神游豪华版」入口。二级面板包含「中文字库（神游）」开关和模块语言选择。不应用该补丁时，功能仍可通过 `iquedx.cfg` 配置。
+安装器不检查上游版本，只确认目标目录是 sm64coopdx 源码树（`Makefile`、
+`src/pc/djui/`、`src/pc/pc_main.c`、`src/pc/djui/djui.c`）。版本漂移由补丁
+应用分级（`git apply` → `patch --fuzz=0` → `patch --fuzz=2`）、`markers.txt`
+幂等判定和失败后的人工合并指引兜住。
 
-`--no-frontend` 跳过此补丁。构建器用 `--frontend` 启用它；不启用时保持 `djui_panel_menu_options.c` 为上游原版。
+`upstream.txt` 记录生成当前补丁时所用的基线 commit，供对照参考，不作为安装
+时的版本约束。
 
-## scripts/
+## 工作流
 
-| 脚本 | 作用 |
-| --- | --- |
-| `apply_patches.sh <目标> <上游根目录> [--frontend]` | 按顺序应用补丁、复制模块源码、补缺 `cn_extra/`、插入语言字符串 |
-| `add_lang_strings.sh <上游根目录> [--check]` | 往 `lang/*.ini` 按键插入中文条目 |
-| `gen_all_patches.sh <上游基线>` | 生成 `0001`~`0007` 与 `markers.txt`，断言现有文件分组无遗漏无重复 |
-| `gen_platform_patches.py` | 重新生成 `0008-android.patch` 并校验两个 Android 上游 |
-| `gen_patches.sh` | 单个补丁生成器，按相对路径前缀筛选 |
-| `test_build_args.sh` | `scripts/build.sh` 参数自测，桩掉 git / make / gradle，离线运行 |
-| `check_patch_integrity.py` | 离线校验 hunk 计数、补丁引用的 `cn_*.h` 和 `cn_extra/` 重叠 |
-| `preflight_android.sh` | 按真实 Android 基线检查补丁应用 |
+`.github/workflows/build-total.yml` 的每个平台都按以下顺序执行：
 
-## platform/
+1. 检出 sm64coopdx-Chinese 上游。
+2. 从 `djui_modern` 仓库调用其 `install.sh`。
+3. 从本仓库调用 `install.sh --root . --no-submodule`。
+4. 编译上游。
 
-按平台 / 发行包分目录，放与具体构建环境相关的脚本。`scripts/build.sh` 按 `--package` 调用 `DEBIAN/mkdeb.sh`、`rpm/mkrpm.sh`、`pacman/` 的 `makepkg`、`darwin/mkmac.sh`、`windows/mkexe.sh`、`portable/mkzip.sh`，或提示 `freedesktop/install.sh`。
+两个模块各自使用自己的补丁集和 markers，互不复制源码。
 
-打包脚本读取已收集到 `dist/` 的主程序、资源、语言文件与动态库，不负责克隆上游或应用补丁。Arch 的 `PKGBUILD` 不自带源码，RPM 的 spec 也没有 `%prep` / `%build`；Windows 安装向导由 Inno Setup 生成。
+## 改动上游 hook
 
-## GitHub Actions
+上游 hook 直接在**装好模块的源码树**里改，那棵树就是生成器的 `--current`
+输入，不需要额外的目录：
 
-一条 `build.yml` 覆盖 Linux x86_64/aarch64、Windows、macOS 双架构和 Android。编译和打包命令统一调用 `scripts/build.sh`；离线脚本检查在本机执行，不插入流水线。
+```sh
+git clone <上游> work && cd work
+mkdir -p src/pc/sm64iquedx
+cp -r <本仓库>/. src/pc/sm64iquedx/
+sh src/pc/sm64iquedx/install.sh --no-submodule
 
-`workflow_dispatch` 可选择上游、前端入口和 `djui_modern`。`djui_modern` 依赖汉化上游提供的 `src/pc/djui/cn_glyphs.h`，因此「原版上游 + `-d`」在参数检查阶段被拒绝。
+# 在这里改 src/... 与 text/... 的 hook
 
-## 维护约束
+python <本仓库>/scripts/make_patches.py   --upstream <干净的上游基线>   --upstream-android <干净的 Android 上游基线>   --current .   --out <本仓库>/patches
+```
 
-- 能在模块内实现的行为，不增加上游源码改动。
-- 模块源码、新增资源和上游补丁分别维护，不互相生成重复副本。
-- 修改 `src/` 后重新生成 `0001`~`0007` 与 `markers.txt`。
-- 修改 Android 平台文件后重新生成 `0008-android.patch` 并运行平台校验。
-- 修改安装器或构建入口后运行 `sh -n`、参数自测和干净源码树安装/撤销测试。
-- 发布 tag 的说明写明对应上游 commit 与启用的可选项。
+`Android.mk` 只存在于 Android 分支，而补丁要同时覆盖两个平台，所以工作区里
+要放一份改好的 `Android.mk`（Android 基线 + 模块源目录），生成器才能据此
+产出 `27-Android.mk.android.patch`。
+
+工作区不需要纳入版本控制，放哪都行；补丁发布后删掉即可，上游 hook 的最终
+形态以 `patches/` 为准。

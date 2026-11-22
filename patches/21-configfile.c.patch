@@ -1,0 +1,19 @@
+diff --git a/src/pc/configfile.c b/src/pc/configfile.c
+--- a/src/pc/configfile.c
++++ b/src/pc/configfile.c
+@@ -219,6 +219,7 @@ bool         configMenuRandom                     = false;
+ bool         configMenuDemos                      = false;
+ bool         configDisablePopups                  = false;
+ char         configLanguage[MAX_CONFIG_STRING]    = "";
++bool         configSm64IqueDxTextPack                    = true;
+ bool         configForce4By3                      = false;
+ bool         configDynosLocalPlayerModelOnly      = false;
+ unsigned int configPvpType                        = PLAYER_PVP_CLASSIC;
+@@ -383,6 +384,7 @@ static const struct ConfigOption options[] = {
+     // {.name = "coop_menu_demos",                .type = CONFIG_TYPE_BOOL,   .boolValue   = &configMenuDemos},
+     {.name = "disable_popups",                 .type = CONFIG_TYPE_BOOL,   .boolValue   = &configDisablePopups},
+     {.name = "language",                       .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configLanguage, .maxStringLength = MAX_CONFIG_STRING},
++    {.name = "sm64iquedx_text_pack",                   .type = CONFIG_TYPE_BOOL,   .boolValue   = &configSm64IqueDxTextPack},
+     {.name = "force_4by3",                     .type = CONFIG_TYPE_BOOL,   .boolValue   = &configForce4By3},
+     {.name = "dynos_local_player_model_only",  .type = CONFIG_TYPE_BOOL,   .boolValue   = &configDynosLocalPlayerModelOnly},
+     // CoopNet settings

@@ -2,7 +2,7 @@
 # 把成品目录打成 Windows 安装向导（Inno Setup 的 setup.exe）。
 #
 #   sh platform/windows/mkexe.sh [成品目录] [版本]
-#   sh platform/windows/mkexe.sh --check     # 只探测 ISCC 在不在（scripts/build.sh 用）
+#   sh platform/windows/mkexe.sh --check     # 只探测 ISCC 在不在（install.sh 用）
 #
 # 只有 Windows（MSYS2 / Git Bash）能跑：ISCC.exe 是原生 Windows 程序。
 # 输出 <仓库>/sm64iquedx-<版本>-windows-<架构>-setup.exe。

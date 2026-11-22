@@ -1,0 +1,592 @@
+#include <stdlib.h>
+#include <string.h>
+
+#include "types.h"
+#include "sm64iquedx_unicode.h"
+#include "data/unicode_map.h"
+#include "data/unicode_alias.h"
+
+u8 *convert_string_ascii_to_sm64(u8 *str64, const char *strAscii, bool menu);
+char *sm64_char_to_ascii(char *out, u8 c);
+u8 ascii_char_to_sm64(char c, bool menu);
+void sm64iquedx_register_utf8_string(const u8 *str);
+
+#define SM64IQUEDX_CHAR_NEWLINE_E   SM64IQUEDX_CHAR_BYTE_NEWLINE
+#define SM64IQUEDX_CHAR_SPACE_E     SM64IQUEDX_CHAR_BYTE_SPACE
+#define SM64IQUEDX_CHAR_TERM_E      SM64IQUEDX_CHAR_BYTE_TERMINATOR
+#define SM64IQUEDX_GLYPH_W_E        16
+#define SM64IQUEDX_GLYPH_FIRST_E    0x0100
+
+static s32 sm64iquedx_vanilla_glyph_for(u32 cp);
+static bool sm64iquedx_apply_alias(u32 cp, Sm64IqueDxChar *ch);
+
+// UTF-8 walker. Invalid input consumes at least one byte and renders as '?'.
+
+Sm64IqueDxChar sm64iquedx_read_char(const u8 *str, s32 index) {
+    Sm64IqueDxChar ch;
+    u8 b;
+
+    ch.kind = SM64IQUEDX_CHAR_END;
+    ch.code = 0;
+    ch.ascii = 0;
+    ch.length = 1;
+
+    if (str == NULL) { return ch; }
+
+    b = str[index];
+
+    if (b == SM64IQUEDX_CHAR_TERM_E) {
+        ch.kind = SM64IQUEDX_CHAR_END;
+        return ch;
+    }
+    if (b == SM64IQUEDX_CHAR_NEWLINE_E) {
+        ch.kind = SM64IQUEDX_CHAR_NEWLINE;
+        return ch;
+    }
+    if (b == SM64IQUEDX_CHAR_SPACE_E) {
+        // Legacy iQue space token.
+        ch.kind = SM64IQUEDX_CHAR_NARROW;
+        ch.ascii = ' ';
+        return ch;
+    }
+
+    if (b < 0x80) {
+        // Other control bytes are not drawable.
+        if (b < 0x20) {
+            ch.kind = SM64IQUEDX_CHAR_MISSING;
+            return ch;
+        }
+        ch.kind = SM64IQUEDX_CHAR_NARROW;
+        ch.ascii = b;
+        return ch;
+    }
+
+    // Legacy LUT glyphs are not UTF-8 lead bytes.
+    if (b == 0xFA || b == 0xFC || b == 0xFD) {
+        ch.kind = SM64IQUEDX_CHAR_LEGACY;
+        ch.code = b;
+        return ch;
+    }
+
+    {
+        u32 cp = 0;
+        s32 need = 0;
+        s32 i;
+
+        if ((b & 0xE0) == 0xC0) {
+            need = 1; cp = b & 0x1F;
+        } else if ((b & 0xF0) == 0xE0) {
+            need = 2; cp = b & 0x0F;
+        } else if ((b & 0xF8) == 0xF0) {
+            need = 3; cp = b & 0x07;
+        } else {
+            // Invalid lead consumes one byte.
+            ch.kind = SM64IQUEDX_CHAR_MISSING;
+            return ch;
+        }
+
+        for (i = 1; i <= need; i++) {
+            u8 c = str[index + i];
+            if ((c & 0xC0) != 0x80) {
+                ch.kind = SM64IQUEDX_CHAR_MISSING;
+                return ch;
+            }
+            cp = (cp << 6) | (c & 0x3F);
+        }
+
+        ch.length = need + 1;
+
+        if (cp < 0x20) {
+            ch.kind = SM64IQUEDX_CHAR_MISSING;
+            return ch;
+        }
+        if (cp < 0x80) {
+            // Decode overlong ASCII as its literal character.
+            ch.kind = SM64IQUEDX_CHAR_NARROW;
+            ch.ascii = (u8) cp;
+            return ch;
+        }
+
+        ch.code = sm64iquedx_unicode_to_code(cp);
+        if (ch.code == 0) {
+            s32 glyph = sm64iquedx_vanilla_glyph_for(cp);
+
+            // Characters available in the vanilla font.
+            if (glyph >= 0) {
+                ch.kind = SM64IQUEDX_CHAR_LEGACY;
+                ch.code = (u16) glyph;
+            }
+            // Private-use escapes carry vanilla icon tiles.
+            else if (cp >= SM64IQUEDX_GLYPH_ESCAPE_BASE && cp < SM64IQUEDX_GLYPH_ESCAPE_LIMIT) {
+                ch.kind = SM64IQUEDX_CHAR_LEGACY;
+                ch.code = (u16) (cp - SM64IQUEDX_GLYPH_ESCAPE_BASE);
+            }
+            else if (sm64iquedx_apply_alias(cp, &ch)) {
+            } else {
+                ch.kind = SM64IQUEDX_CHAR_MISSING;
+            }
+        } else {
+            ch.kind = SM64IQUEDX_CHAR_WIDE;
+        }
+        return ch;
+    }
+}
+
+// Non-ASCII characters already available in the vanilla font.
+static s32 sm64iquedx_vanilla_glyph_for(u32 cp) {
+    switch (cp) {
+        case 0x2605: return 0xFA; // ★ filled star
+        case 0x2606: return 0xFD; // ☆ open star
+        case 0x2022: return 0xFC; // • interpunct
+    }
+    return -1;
+}
+
+u16 sm64iquedx_unicode_to_code(u32 cp) {
+    s32 lo = 0;
+    s32 hi = SM64IQUEDX_UNICODE_TO_CODE_COUNT - 1;
+
+    while (lo <= hi) {
+        s32 mid = (lo + hi) / 2;
+        u32 midCp = sSm64IqueDxUnicodeToCode[mid].cp;
+
+        if (midCp == cp) { return sSm64IqueDxUnicodeToCode[mid].code; }
+        if (midCp < cp) { lo = mid + 1; } else { hi = mid - 1; }
+    }
+
+    return 0;
+}
+
+u32 sm64iquedx_code_to_unicode(u16 code) {
+    u32 index;
+
+    if (code < SM64IQUEDX_GLYPH_FIRST_E) { return 0; }
+    index = (u32) (code - SM64IQUEDX_GLYPH_FIRST_E);
+    if (index >= sizeof(sSm64IqueDxCodeToUnicode) / sizeof(sSm64IqueDxCodeToUnicode[0])) { return 0; }
+    return sSm64IqueDxCodeToUnicode[index];
+}
+
+// Maps unavailable characters to drawable aliases.
+u32 sm64iquedx_unicode_alias(u32 cp) {
+    s32 lo = 0;
+    s32 hi = SM64IQUEDX_UNICODE_ALIAS_COUNT - 1;
+
+    while (lo <= hi) {
+        s32 mid = (lo + hi) / 2;
+        u32 midCp = sSm64IqueDxUnicodeAlias[mid].cp;
+
+        if (midCp == cp) { return sSm64IqueDxUnicodeAlias[mid].to; }
+        if (midCp < cp) { lo = mid + 1; } else { hi = mid - 1; }
+    }
+
+    return 0;
+}
+
+// Returns the vanilla-font spelling of one code point.
+static const char *sm64iquedx_ascii_form(u32 cp) {
+    s32 lo = 0;
+    s32 hi = SM64IQUEDX_ASCII_FORM_COUNT - 1;
+
+    while (lo <= hi) {
+        s32 mid = (lo + hi) / 2;
+        u32 midCp = sSm64IqueDxAsciiForm[mid].cp;
+
+        if (midCp == cp) { return sSm64IqueDxAsciiForm[mid].ascii; }
+        if (midCp < cp) { lo = mid + 1; } else { hi = mid - 1; }
+    }
+
+    return NULL;
+}
+
+// Resolves an alias target into a drawable character.
+static bool sm64iquedx_apply_alias(u32 cp, Sm64IqueDxChar *ch) {
+    u32 alt = sm64iquedx_unicode_alias(cp);
+    u16 code;
+
+    if (alt == 0) {
+        return false;
+    }
+
+    // ASCII draws from the vanilla single-byte font.
+    if (alt < 0x80) {
+        ch->kind = SM64IQUEDX_CHAR_NARROW;
+        ch->ascii = (u8) alt;
+        ch->code = 0;
+        return true;
+    }
+
+    code = sm64iquedx_unicode_to_code(alt);
+    if (code != 0) {
+        ch->kind = SM64IQUEDX_CHAR_WIDE;
+        ch->code = code;
+        return true;
+    }
+
+    {
+        s32 glyph = sm64iquedx_vanilla_glyph_for(alt);
+        if (glyph >= 0) {
+            ch->kind = SM64IQUEDX_CHAR_LEGACY;
+            ch->code = (u16) glyph;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+s32 sm64iquedx_utf8_encode(u32 cp, u8 *out) {
+    if (cp < 0x80) {
+        out[0] = (u8) cp;
+        return 1;
+    }
+    if (cp < 0x800) {
+        out[0] = (u8) (0xC0 | (cp >> 6));
+        out[1] = (u8) (0x80 | (cp & 0x3F));
+        return 2;
+    }
+    if (cp < 0x10000) {
+        out[0] = (u8) (0xE0 | (cp >> 12));
+        out[1] = (u8) (0x80 | ((cp >> 6) & 0x3F));
+        out[2] = (u8) (0x80 | (cp & 0x3F));
+        return 3;
+    }
+    out[0] = (u8) (0xF0 | (cp >> 18));
+    out[1] = (u8) (0x80 | ((cp >> 12) & 0x3F));
+    out[2] = (u8) (0x80 | ((cp >> 6) & 0x3F));
+    out[3] = (u8) (0x80 | (cp & 0x3F));
+    return 4;
+}
+
+// Converts cartridge text once during asset loading.
+s32 sm64iquedx_ique_to_utf8(const u8 *src, u8 *dst, s32 cap) {
+    s32 out = 0;
+
+    if (dst == NULL || cap <= 0) { return -1; }
+    if (src == NULL) { dst[0] = SM64IQUEDX_CHAR_TERM_E; return 0; }
+
+    for (;;) {
+        u8 lead = src[0];
+        u8 buf[4];
+        s32 n = 0;
+
+        // 0xFF 0xFF ends the string; every other 0xFF is a two-byte control.
+        if (lead == SM64IQUEDX_CHAR_TERM_E) {
+            if (src[1] == SM64IQUEDX_CHAR_TERM_E) { break; }
+        }
+
+        if (lead == SM64IQUEDX_CHAR_NEWLINE_E) {
+            buf[0] = SM64IQUEDX_CHAR_NEWLINE_E;
+            n = 1;
+            src += 1;
+        } else if (lead == 0x00) {
+            u8 glyph = src[1];
+
+            // Icon tiles use the U+E0xx escape.
+            if (glyph >= SM64IQUEDX_GLYPH_ESCAPE_FIRST && glyph != SM64IQUEDX_CHAR_SPACE_E) {
+                n = sm64iquedx_utf8_encode(SM64IQUEDX_GLYPH_ESCAPE_BASE + glyph, buf);
+            } else if (glyph == SM64IQUEDX_CHAR_SPACE_E) {
+                buf[0] = ' ';
+                n = 1;
+            } else {
+                char ascii[8]; // SM64_TO_ASCII_MAX_CHAR_SIZE is 4; this file has no engine headers
+
+                sm64_char_to_ascii(ascii, glyph);
+                n = (s32) strlen(ascii);
+                if (n > 4) { n = 4; }
+                if (n == 0) {
+                    buf[0] = '?';
+                    n = 1;
+                } else {
+                    memcpy(buf, ascii, (size_t) n);
+                }
+            }
+            src += 2;
+        } else if (lead >= 0x01 && lead <= 0x05) {
+            u32 cp = sm64iquedx_code_to_unicode((u16) ((lead << 8) | src[1]));
+            if (cp == 0) {
+                buf[0] = '?';
+                n = 1;
+            } else {
+                n = sm64iquedx_utf8_encode(cp, buf);
+            }
+            src += 2;
+        } else if (lead == 0xFF) {
+            u8 second = src[1];
+            if (second == 0xFE) {
+                buf[0] = SM64IQUEDX_CHAR_NEWLINE_E;
+                n = 1;
+            } else if (second == 0x9E) {
+                buf[0] = ' ';
+                n = 1;
+            } else {
+                // Skip unknown escapes.
+                n = 0;
+            }
+            src += 2;
+        } else {
+            // Legacy single-byte glyph.
+            buf[0] = lead;
+            n = 1;
+            src += 1;
+        }
+
+        if (n > 0) {
+            if (out + n + 1 > cap) {
+                dst[out] = SM64IQUEDX_CHAR_TERM_E;
+                return -1;
+            }
+            memcpy(dst + out, buf, (size_t) n);
+            out += n;
+        }
+    }
+
+    dst[out] = SM64IQUEDX_CHAR_TERM_E;
+    return out;
+}
+
+s32 sm64iquedx_ique_to_utf8_size(const u8 *src) {
+    s32 size = 0;
+
+    if (src == NULL) { return 1; }
+
+    for (;;) {
+        u8 lead = *src;
+
+        if (lead == SM64IQUEDX_CHAR_TERM_E && src[1] == SM64IQUEDX_CHAR_TERM_E) {
+            break;
+        }
+
+        if (lead == SM64IQUEDX_CHAR_NEWLINE_E) {
+            size += 1;
+            src += 1;
+        } else if (lead == 0xFF) {
+            // Two-byte control.
+            size += 1;
+            src += 2;
+        } else if (lead == 0x00) {
+            // Three bytes cover both ASCII and icon escapes.
+            size += 3;
+            src += 2;
+        } else if (lead >= 0x01 && lead <= 0x05) {
+            size += 3; // CJK is 3 bytes in UTF-8
+            src += 2;
+        } else {
+            size += 1;
+            src += 1;
+        }
+    }
+
+    return size + 1;
+}
+
+u8 sm64iquedx_ascii_to_dialog_char(u8 ascii) {
+    return ascii_char_to_sm64((char) ascii, false);
+}
+
+// True when the vanilla font cannot draw the whole string directly.
+bool sm64iquedx_utf8_has_multibyte(const char *src) {
+    s32 i;
+
+    if (src == NULL) { return false; }
+
+    for (i = 0; src[i] != '\0'; i++) {
+        if ((u8) src[i] >= 0x80) { return true; }
+    }
+    return false;
+}
+
+// Converts UTF-8 into renderer text using 0xFE newlines and a 0xFF terminator.
+s32 sm64iquedx_utf8_to_engine(u8 *dst, s32 cap, const char *src) {
+    s32 n = 0;
+    s32 i;
+
+    if (dst == NULL || cap < 1 || src == NULL) { return -1; }
+
+    // Text expressible with the vanilla font keeps the vanilla layout.
+    {
+        s32 const srcLen = (s32) strlen(src);
+        char *ascii = (char *) malloc((size_t) srcLen + 1);
+
+        if (ascii != NULL) {
+            s32 const asciiLen = sm64iquedx_utf8_to_ascii(ascii, srcLen + 1, src);
+
+            if (asciiLen >= 0 && asciiLen + 2 <= cap) {
+                convert_string_ascii_to_sm64(dst, ascii, false);
+                free(ascii);
+                while (dst[n] != SM64IQUEDX_CHAR_TERM_E) { n++; }
+                return n;
+            }
+            free(ascii);
+        }
+    }
+
+    for (i = 0; src[i] != '\0'; i++) {
+        u8 const c = (u8) src[i];
+
+        if (c == '\r') { continue; }
+
+        if (n + 1 >= cap) {
+            dst[0] = SM64IQUEDX_CHAR_TERM_E;
+            return -1;
+        }
+        dst[n++] = (c == '\n') ? SM64IQUEDX_CHAR_NEWLINE_E : c;
+    }
+
+    dst[n] = SM64IQUEDX_CHAR_TERM_E;
+    sm64iquedx_register_utf8_string(dst);
+    return n;
+}
+
+// Returns a code point, or 0xFFFFFFFF for malformed input.
+static u32 sm64iquedx_decode_utf8(const char *src, s32 *len) {
+    u8 const b = (u8) src[0];
+    u32 cp;
+    s32 need;
+    s32 i;
+
+    if (b < 0x80) { *len = 1; return b; }
+    if ((b & 0xE0) == 0xC0) { need = 1; cp = b & 0x1F; }
+    else if ((b & 0xF0) == 0xE0) { need = 2; cp = b & 0x0F; }
+    else if ((b & 0xF8) == 0xF0) { need = 3; cp = b & 0x07; }
+    else { *len = 1; return 0xFFFFFFFF; }
+
+    for (i = 1; i <= need; i++) {
+        u8 const c = (u8) src[i];
+
+        if ((c & 0xC0) != 0x80) { *len = 1; return 0xFFFFFFFF; }
+        cp = (cp << 6) | (c & 0x3F);
+    }
+
+    *len = need + 1;
+    return cp;
+}
+
+// Rebuilds UTF-8 using only characters available in the vanilla font.
+s32 sm64iquedx_utf8_to_ascii(char *out, s32 cap, const char *src) {
+    s32 n = 0;
+    s32 i = 0;
+
+    if (out == NULL || cap < 1 || src == NULL) { return -1; }
+
+    while (src[i] != '\0') {
+        u32 cp;
+        s32 len;
+
+        if (src[i] == '\r') { i++; continue; }
+
+        cp = sm64iquedx_decode_utf8(src + i, &len);
+
+        if (cp < 0x80) {
+            if (n + 1 >= cap) { out[n] = '\0'; return -1; }
+            out[n++] = src[i++];
+            continue;
+        }
+
+        if (cp != 0xFFFFFFFF && sm64iquedx_vanilla_glyph_for(cp) >= 0) {
+            // Keep the UTF-8 spelling: the charmap has it as one entry.
+            if (n + len >= cap) { out[n] = '\0'; return -1; }
+            memcpy(out + n, src + i, (size_t) len);
+            n += len;
+            i += len;
+            continue;
+        }
+
+        {
+            const char *form = (cp == 0xFFFFFFFF) ? NULL : sm64iquedx_ascii_form(cp);
+            s32 fl;
+
+            if (form == NULL) { out[n] = '\0'; return -1; }
+
+            fl = (s32) strlen(form);
+            if (n + fl >= cap) { out[n] = '\0'; return -1; }
+            memcpy(out + n, form, (size_t) fl);
+            n += fl;
+            i += len;
+        }
+    }
+
+    out[n] = '\0';
+    return n;
+}
+
+// Mod text is UTF-8; ASCII keeps the engine conversion path.
+u8 *sm64iquedx_text_from_utf8(const char *src) {
+    u8 *out;
+
+    if (src == NULL) { return NULL; }
+
+    if (!sm64iquedx_utf8_has_multibyte(src)) {
+        return convert_string_ascii_to_sm64(NULL, src, false);
+    }
+
+    out = (u8 *) malloc((size_t) strlen(src) + 2);
+    if (out == NULL) { return NULL; }
+
+    // Registration happens inside sm64iquedx_utf8_to_engine().
+    if (sm64iquedx_utf8_to_engine(out, (s32) strlen(src) + 2, src) < 0) {
+        free(out);
+        return NULL;
+    }
+
+    return out;
+}
+
+bool sm64iquedx_string_has_wide(const u8 *str) {
+    s32 i = 0;
+
+    if (str == NULL) { return false; }
+
+    for (;;) {
+        Sm64IqueDxChar ch = sm64iquedx_read_char(str, i);
+
+        if (ch.kind == SM64IQUEDX_CHAR_END) { return false; }
+        if (ch.kind == SM64IQUEDX_CHAR_WIDE) {
+            // Punctuation remains 16 pixels wide without requiring the CJK
+            // line pitch; only ideographs set the tall layout.
+            if (sm64iquedx_code_to_unicode(ch.code) >= 0x2E80) { return true; }
+        }
+        i += ch.length;
+    }
+}
+
+bool sm64iquedx_text_is_utf8(const u8 *str) {
+    s32 i = 0;
+
+    if (str == NULL) { return false; }
+    while (str[i] != SM64IQUEDX_CHAR_TERM_E) {
+        u8 b = str[i];
+        if (b == SM64IQUEDX_CHAR_NEWLINE_E || b == SM64IQUEDX_CHAR_SPACE_E) {
+            i++;
+        } else if (b < 0x80) {
+            i++;
+        } else if ((b & 0xE0) == 0xC0) {
+            if ((str[i + 1] & 0xC0) != 0x80) { return false; }
+            i += 2;
+        } else if ((b & 0xF0) == 0xE0) {
+            if ((str[i + 1] & 0xC0) != 0x80 || (str[i + 2] & 0xC0) != 0x80) { return false; }
+            i += 3;
+        } else if ((b & 0xF8) == 0xF0) {
+            if ((str[i + 1] & 0xC0) != 0x80 || (str[i + 2] & 0xC0) != 0x80 ||
+                (str[i + 3] & 0xC0) != 0x80) { return false; }
+            i += 4;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+f32 sm64iquedx_char_width_of(const Sm64IqueDxChar *ch, const u8 *vanillaWidths) {
+    switch (ch->kind) {
+        case SM64IQUEDX_CHAR_WIDE:
+            return (f32) SM64IQUEDX_GLYPH_W_E;
+        case SM64IQUEDX_CHAR_NARROW:
+            return (f32) vanillaWidths[sm64iquedx_ascii_to_dialog_char(ch->ascii)];
+        case SM64IQUEDX_CHAR_MISSING:
+            return (f32) vanillaWidths[sm64iquedx_ascii_to_dialog_char('?')];
+        case SM64IQUEDX_CHAR_LEGACY:
+            return (f32) vanillaWidths[ch->code];
+        default:
+            return 0.0f;
+    }
+}

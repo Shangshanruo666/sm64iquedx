@@ -1,90 +1,94 @@
-[English](README.en.md) | **简体中文**
+# 上游补丁
 
-# 补丁索引
+本目录是本模块对上游原版文件的 hook 补丁。模块实现不在这里，全部在仓库根目录，
+随整个仓库挂载（或手动放置）到目标源码树的 `src/pc/sm64iquedx/`。
 
-补丁平铺在 `patches/` 下，文件名中的四位编号决定应用顺序。`markers.txt` 给模块安装器提供补丁状态判据和平台归属。模块源码位于仓库根的 `module/iquedx/`，不生成补丁。
+## 命名
 
-| 补丁文件 | 文件数 | 适用目标 | 作用 |
-| --- | --- | --- | --- |
-| `0001-build-and-config.patch` | 1 | 桌面 | `Makefile` 的 `src/pc/iquedx` 源码目录 |
-| `0002-rom-assets.patch` | 3 | 桌面、Android | 神游 ROM 探测、启动装配、分段资源读取 |
-| `0003-text-core.patch` | 8 | 桌面、Android | 两字节编码、字形核心、HUD 与标题文本、课程与动作名查表 |
-| `0004-dialog.patch` | 5 | 桌面、Android | 对话框表、渲染、分页与 Lua 替换 |
-| `0005-menus.patch` | 5 | 桌面、Android | 文件选择、选星盘、标题过场 |
-| `0006-asset-overlay.patch` | 2 | 桌面、Android | iQue 贴图与能量表轮盘偏移 |
-| `0007-djui-frontend.patch` | 1 | 可选 | 主菜单里的「神游豪华版」二级入口 |
-| `0008-android.patch` | 3 | `android` / `android-cn` 共用 | Android 平台增量（`Android.mk` / `Makefile` / `pc_main.c`） |
-| `cn_extra/` | 18 | 全部目标 | 上游不存在的新增资源与渲染文件，逐文件补缺 |
-| `module/iquedx/` | 7 | 全部目标 | 安装器复制到 `src/pc/iquedx/` 的模块源码 |
-
-`0001`~`0006` 是共用补丁；`0007` 只在启用前端入口时应用；两个 Android 目标共用同一份 `0008-android.patch`。语言列表中的 `Chinese` 条目由 `scripts/add_lang_strings.sh` 按键插入，不生成补丁；模块配置保存在 `iquedx.cfg`。
-
-`scripts/gen_all_patches.sh` 每次生成都断言 `0001`~`0007` 恰好覆盖 `src/` 中 25 个现有文件的全部差异，且无重复。
-
-## 模块安装
-
-根 `install.sh` 按 `djui_modern` 的方式安装模块：
-
-```bash
-sh install.sh --root <sm64coopdx 源码树> --no-submodule
-sh install.sh --root <sm64coopdx 源码树> --no-submodule --dry-run
-sh install.sh --root <sm64coopdx 源码树> --no-submodule --revert
+```text
+NN-原版文件名.patch              两个平台通用
+NN-原版文件名.android.patch      仅 Android 使用
+markers.txt                      补丁幂等校验表
 ```
 
-安装器把 `module/iquedx/` 中的源码复制到目标树 `src/pc/iquedx/`，按 `markers.txt` 判断补丁是否已应用，先尝试 `git apply`，再尝试 `patch --fuzz=0/2`，并在应用或撤销后用标记复核。Android 目标跳过 `Makefile` 和 `src/pc/pc_main.c` 的共用补丁，由 `0008-android.patch` 给出终态。
+`NN` 是应用顺序（两位数字，从 01 开始）。补丁内容按目标文件的原版路径组织，
+例如 `02-pc_main.c.patch` 对应上游的 `src/pc/pc_main.c`。
 
-## 语言字符串
+## 平台三态
 
-各上游的 `lang/*.ini` 行号与自带条目不同，一份脚本服务四套上游：
+`markers.txt` 第 4 个字段是平台：
 
-```bash
-scripts/add_lang_strings.sh <上游根目录> [--check]
-```
-
-脚本只处理 `lang/English.ini` 与 `lang/Chinese.ini`；键已存在时跳过，锚点 `Spanish` 存在时插在锚点行之后，锚点缺失时报错退出。`--check` 只报告待插入条目，不写盘。
-
-## 平台增量补丁
-
-`0008-android.patch` 只有一份，两个 Android 目标共用，含 3 个文件：
-
-| 文件 | 原因 |
+| 值 | 含义 |
 | --- | --- |
-| `Android.mk` | 将 `src/pc/iquedx` 加入 `SRC_DIRS`，否则 ndk-build 不编译模块 |
-| `Makefile` | 三方合并后的 PC 改动，保持与 PC 一致 |
-| `src/pc/pc_main.c` | Android 在相同位置切 `SDL_main` / `TARGET_ANDROID` 签名分支 |
+| `any` | 该原版文件在两个分支上内容一致，两个平台都用这一份补丁 |
+| `desktop` | 只用于桌面；同一文件另有 `.android.patch` 变体 |
+| `android` | 只用于 Android；只有 Android 才有的目标（如 `Android.mk`）也归此类 |
 
-`Makefile` 与 `src/pc/pc_main.c` 在应用 `0001`~`0006` 时按 `--exclude` 跳过，由平台补丁给出三方合并终态。`pc_main.c` 的插入冲突按固定规则消解，其它冲突使生成脚本报错退出。
+生成器按需产出：两个分支的原版文件内容一致时只出通用补丁并标 `any`；不一致
+时通用版标 `desktop`，另出 `.android.patch` 标 `android`。
 
-`Android.mk` 的 `SRC_DIRS` 使用 wildcard 收集源码，`cn_extra/` 中的 `.c` / `.cpp` 会进入构建。汉化版 Android 自带的调色板、字形头文件和字体贴图由上游提供，补丁不改动、也不收录。
+## 内容边界
 
-## cn_extra/
+补丁里只有四类内容：
 
-`cn_extra/` 收录上游不存在的文件，其中 `lang/Chinese.ini` 在 PC 上游没有，汉化版 Android 则已有自己的一份。应用时逐文件判断，目标已存在就跳过，只补缺。这样汉化版 Android 的触屏相关条目不会被 PC 文件覆盖。
-
-## djui_modern 兼容
-
-[djui_modern](https://github.com/Shangshanruo666/djui_modern) 与本项目的补丁没有文件级重叠；两个模块都修改 `Makefile` / `Android.mk` 的 `SRC_DIRS` 行，安装顺序会影响上下文匹配，先安装本项目再安装 `djui_modern`。
-
-`djui_modern` 的字体图集使用汉化上游提供的 `src/pc/djui/cn_glyphs.h`，因此 `scripts/build.sh` 拒绝「原版上游 + `-d`」组合。本项目不收录该字表。
-
-## 应用与重新生成
-
-完整构建使用 `scripts/apply_patches.sh`，重复执行安全：
-
-| 目标 | 顺序 |
+| 类别 | 例子 |
 | --- | --- |
-| `pc` | `0001`~`0006` → [`0007`] → `module/iquedx/` → `cn_extra/` → `add_lang_strings.sh` |
-| `android` | `0001`~`0006`（跳过 2 个漂移文件）→ `0008-android.patch` → [`0007`] → `module/iquedx/` → `cn_extra/` → `add_lang_strings.sh` |
-| `android-cn` | 同 `android` |
+| 构建接线 | `Makefile` / `Android.mk` 的 `SRC_DIRS` |
+| 生命周期调用 | `sm64iquedx_init()`、`sm64iquedx_on_level_load()`、`sm64iquedx_on_rom_assets_loaded()` |
+| 文本渲染入口 | 渲染器里的模块调用点 |
+| 配置与界面 | `configSm64IqueDxTextPack`、DJUI 设置入口 |
 
-`[]` 表示仅 `--frontend` 时应用。重新生成：
+模块的字体、ROM 解析、编码转换、贴图覆盖等实现都不进补丁。
 
-```bash
-sh scripts/gen_all_patches.sh <PC 基线目录>
-python3 scripts/gen_platform_patches.py \
-    --pc-base    <PC 基线目录> \
-    --android    <Android 上游目录> \
-    --android-cn <汉化版 Android 上游目录>
+## 弱符号兜底
+
+上游文件里对模块函数的调用点，各自带一份 `weak` 空实现：
+
+```c
+#if defined(__GNUC__)
+__attribute__((weak))
+#endif
+bool sm64iquedx_is_cn_string(const u8 *str) {
+    (void)str;
+    return false;
+}
 ```
 
-第 1 步生成 `0001`~`0007` 和 `markers.txt`；第 2 步生成 `0008-android.patch`，并校验两个 Android 上游叠加后的终态逐字节一致。修改平台补丁后运行 `python3 scripts/check_patch_integrity.py`；有网络时可用 `scripts/preflight_android.sh` 按真实基线检查补丁应用。
+模块在 `src/pc/sm64iquedx/` 提供同名强定义，链接时优先；模块缺席时原版文件
+仍能编译和链接，上游源码树保持独立可构建。
+
+`weak` 只写在定义上。加到声明上会把模块里的强定义也降级，链接后可能静默选中
+空实现。
+
+因为上游不能包含模块的任何头文件，钩子用到的类型定义放在上游
+`src/game/segment2.h`（`Sm64IqueDxChar`、`Sm64IqueDxLabelId`、
+`SM64IQUEDX_GLYPH_*`），模块的头文件从那里取。
+
+## markers.txt
+
+每行一条记录：
+
+```text
+<补丁文件>|<目标文件>|<已应用标记>|<适用平台>
+```
+
+已应用标记由生成器从补丁新增行里自动挑选：取一条原版中不存在、长度不小于 6
+的行。标记只由本补丁引入，因此不会与上游原有内容冲突。
+
+安装器在应用前用它判断补丁是否已经打过，应用后再复核一次——复核不通过就立刻
+反向回滚，不留半坏的源码树。
+
+## 生成
+
+补丁由干净的上游基线与打完补丁的结果树对比生成。结果树就是装好模块的源码树
+本身：直接在那里改 hook，再把它作为 `--current` 传给生成器。
+
+两个分支各自用自己的基线：桌面补丁来自桌面基线，Android 变体则把桌面补丁
+**移植**到 Android 基线上再 diff，因此两个平台的改动内容必然一致，只有上下文
+不同。
+
+每个补丁生成后都要自检：把它重新落到原版上，结果必须逐字节等于结果树，否则
+生成中止。
+
+完整流程见 [docs/LAYOUT.md](../docs/LAYOUT.md)。生成后运行
+`python3 scripts/check_patch_integrity.py` 校验 hunk 计数与 markers 一致性。

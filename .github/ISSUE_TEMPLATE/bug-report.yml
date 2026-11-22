@@ -26,7 +26,7 @@ body:
           required: true
         - label: 我已用不打任何补丁的纯上游构建验证过，确认该问题不是上游自身、也不是我的构建/打包环境造成的；若纯上游同样能复现，我已在第二部分说明。
           required: true
-        - label: 我已排除操作失误：补丁没打全 / 没用 `apply_patches.sh` 按顺序应用 / ROM 不是正确版本 / 配置文件被旧版本污染 等。
+        - label: 我已排除操作失误：补丁没打全 / 没用 `apply_patches.sh` 按顺序应用 / 改过 `CN_TEXT_PACK` 后没有全量重编 / ROM 不是正确版本 / 存档或配置文件被旧版本污染 等。
           required: true
         - label: 我是在最新版本（最新分支 + 最新补丁，或最新 Release）上复现的，不是几个月前的旧构建。
           required: true
@@ -106,7 +106,7 @@ body:
     id: frontend-patch
     attributes:
       label: 是否启用配置前端补丁
-      description: 即 `patches/0007-djui-frontend.patch`（主菜单里的「神游豪华版」入口）
+      description: 即 `patches/0007-djui-frontend.patch`（设置 → 其他 里的「中文字库」复选框）
       options:
         - 已启用（带 --frontend）
         - 未启用
@@ -130,10 +130,11 @@ body:
     id: cn-text-pack
     attributes:
       label: 中文字库开关状态（可选）
-      description: `iquedx.cfg` 中 `chinese_text` 与游戏内「中文字库（神游）」开关的当前状态。文字类问题请务必填写。
+      description: 编译期的 `CN_TEXT_PACK` 与游戏内「中文字库」开关的当前状态。文字类问题请务必填写。
       options:
-        - 开启
-        - 关闭
+        - 编译开启 + 游戏内开启
+        - 编译开启 + 游戏内关闭
+        - 编译关闭（CN_TEXT_PACK=false）
         - 不清楚
     validations:
       required: false
