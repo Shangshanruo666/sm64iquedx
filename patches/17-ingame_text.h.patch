@@ -1,12 +1,14 @@
 diff --git a/src/menu/ingame_text.h b/src/menu/ingame_text.h
 --- a/src/menu/ingame_text.h
 +++ b/src/menu/ingame_text.h
-@@ -1,11 +1,53 @@
+@@ -1,11 +1,55 @@
  #pragma once
  
 -#define INGAME_TEXT_COPY(_var, _text) \
 -u8 _var[_text ## _LENGTH]; \
 -memcpy(_var, g ## _text, _text ## _LENGTH)
++// types.h 先于 segment2.h：后者的 Texture 声明依赖前者。
++#include "types.h"
 +#include "game/segment2.h"
 +
 +// Provided by the module at src/pc/sm64iquedx/. The original file that
