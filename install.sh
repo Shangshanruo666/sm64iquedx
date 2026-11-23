@@ -11,7 +11,7 @@
 set -u
 
 # ── 本模块的默认仓库地址（可用 --url 覆盖；在 git 克隆里会自动探测 origin）──
-DEFAULT_URL="https://github.com/Toad114514/sm64iquedx.git"
+DEFAULT_URL="https://github.com/Shangshanruo666/sm64iquedx.git"
 
 # ── 解析参数 ────────────────────────────────────────────────────────────────
 ROOT=""
@@ -172,7 +172,6 @@ else
         exit 1
     fi
     if [ -n "$MODULE_REF" ]; then
-        die "需要 git 才能挂载子模块（或使用 --no-submodule 并手动放置模块）。"
         info "git submodule add -b $MODULE_REF $URL src/pc/sm64iquedx"
     else
         info "git submodule add $URL src/pc/sm64iquedx"
@@ -353,8 +352,15 @@ if [ "$DRY_RUN" = "1" ]; then
     exit 0
 fi
 
-if [ "$REVERT" = "0" ] && [ -f "$SCRIPT_DIR/scripts/add_iquedx_lang.sh" ]; then
-    sh "$SCRIPT_DIR/scripts/add_iquedx_lang.sh" "$ROOT"
+# 语言键注入脚本有两个可能的来源：管道方式运行时脚本在临时目录里，
+# 找不到仓库根；此时用刚挂载好的模块目录里的那份。
+if [ "$REVERT" = "0" ]; then
+    LANG_SH=""
+    for cand in "$SCRIPT_DIR/scripts/add_iquedx_lang.sh" \
+                "$MODULE_DIR/scripts/add_iquedx_lang.sh"; do
+        [ -f "$cand" ] && { LANG_SH="$cand"; break; }
+    done
+    [ -n "$LANG_SH" ] && sh "$LANG_SH" "$ROOT"
 fi
 
 # ── 配置文件位置提示 ────────────────────────────────────────────────────────

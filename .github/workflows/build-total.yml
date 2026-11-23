@@ -230,7 +230,8 @@ jobs:
       - name: 安装依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git curl make python3 zip unzip patch             libsdl2-dev libglew-dev
+          sudo apt-get install -y build-essential git curl make python3 zip unzip patch \
+            libglew-dev libsdl2-dev libz-dev libcurl4-openssl-dev
 
       - name: 校验编译选项
         run: |
@@ -259,6 +260,16 @@ jobs:
       - name: 编译
         working-directory: sm64coopdx
         run: |
+          # make TOUCH_CONTROLS=1 生成 APK 需要的资源，Gradle 再打进去。
           make TOUCH_CONTROLS=1 -j"$(nproc)"
-          cd android
-          ./gradlew assembleRelease
+
+          # 上游把 Gradle wrapper 放在 platform/ 下，工程根是仓库根
+          # （settings.gradle 里 include ':platform:app'）。任务名不带
+          # :project: 前缀，由 Gradle 在包含该任务的子项目里执行。
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleRelease
+          elif [ -x platform/gradlew ]; then
+            ( cd platform && ./gradlew assembleRelease )
+          else
+            gradle assembleRelease
+          fi
