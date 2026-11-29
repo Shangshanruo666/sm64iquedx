@@ -1,7 +1,7 @@
 diff --git a/src/pc/dialog_table.h b/src/pc/dialog_table.h
 --- a/src/pc/dialog_table.h
 +++ b/src/pc/dialog_table.h
-@@ -10,7 +10,26 @@ typedef struct GrowingArray DialogTable;
+@@ -10,7 +10,33 @@ typedef struct GrowingArray DialogTable;
  
  void dialog_table_init(void);
  struct DialogEntry* dialog_table_alloc(s32 *dialogId);
@@ -18,12 +18,19 @@ diff --git a/src/pc/dialog_table.h b/src/pc/dialog_table.h
  struct DialogEntry* dialog_table_get(s32 dialogId);
 +
 +// Install (or remove) the Chinese text. Idempotent; entries whose dialog id the
-+// cartridge does not cover keep their vanilla string. Never touches an entry
-+// with `replaced` set, so a mod's text always wins over the pack.
++// cartridge does not cover keep their vanilla string. An entry with `replaced`
++// set keeps the mod's text, but while the pack is off that text is reduced to
++// what the vanilla font can draw (non-ASCII becomes '?'), so a Chinese mod
++// dialog never reaches the single-byte renderer as raw bytes.
 +//
 +// Called when a level is loaded and whenever a settings checkbox flips --
 +// see sm64iquedx_features_commit() in the module.
 +void sm64iquedx_dialog_table_apply(bool on);
++
++// Drops the bookkeeping for one entry. The Lua text layer calls this right
++// before it replaces or restores a dialog, because from then on the string in
++// the entry is not one this file allocated.
++void sm64iquedx_dialog_forget(u32 dialogId);
 +
  void dialog_table_reset(void);
  void dialog_table_shutdown(void);

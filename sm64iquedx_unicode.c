@@ -510,6 +510,52 @@ s32 sm64iquedx_utf8_to_ascii(char *out, s32 cap, const char *src) {
     return n;
 }
 
+// Builds a string the vanilla font can draw on its own: ASCII keeps its glyph,
+// a newline stays a newline, and every other character becomes '?'.
+//
+// This is what a dialog falls back to while the text feature is off. A mod's
+// Chinese string is not ours to delete, but the vanilla renderer cannot draw
+// it either, and feeding the raw bytes to the single-byte walker is how one
+// character turns into a screenful of garbage cells. One '?' per character
+// keeps the line count and the page count intact.
+u8 *sm64iquedx_text_vanilla(const char *src) {
+    u8 *out;
+    size_t len;
+    s32 n = 0;
+    s32 i = 0;
+
+    if (src == NULL) { return NULL; }
+
+    len = strlen(src);
+    out = (u8 *) malloc(len + 2);
+    if (out == NULL) { return NULL; }
+
+    while (i < (s32) len) {
+        s32 clen = 1;
+        u32 cp;
+
+        if (src[i] == '\r') { i++; continue; }
+        if (src[i] == '\n') {
+            out[n++] = SM64IQUEDX_CHAR_NEWLINE_E;
+            i++;
+            continue;
+        }
+
+        cp = sm64iquedx_decode_utf8(&src[i], &clen);
+        if (clen < 1) { clen = 1; }
+        i += clen;
+
+        if (cp >= 0x20 && cp < 0x7F) {
+            out[n++] = sm64iquedx_ascii_to_dialog_char((u8) cp);
+        } else {
+            out[n++] = sm64iquedx_ascii_to_dialog_char('?');
+        }
+    }
+
+    out[n] = SM64IQUEDX_CHAR_TERM_E;
+    return out;
+}
+
 // Mod text is UTF-8; ASCII keeps the engine conversion path.
 u8 *sm64iquedx_text_from_utf8(const char *src) {
     u8 *out;

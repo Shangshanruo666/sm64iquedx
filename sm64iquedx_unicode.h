@@ -40,6 +40,10 @@ u8 sm64iquedx_ascii_to_dialog_char(u8 ascii);
 // Converts UTF-8 to renderer text. The caller owns the returned buffer.
 u8 *sm64iquedx_text_from_utf8(const char *src);
 
+// UTF-8 to a vanilla-only engine string: non-ASCII characters become '?'.
+// Allocates; the caller owns the result.
+u8 *sm64iquedx_text_vanilla(const char *src);
+
 // True when the string contains a non-ASCII byte.
 bool sm64iquedx_utf8_has_multibyte(const char *src);
 
