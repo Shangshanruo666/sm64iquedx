@@ -10,10 +10,14 @@ tree, and touches upstream files only through small hook patches.
 
 ## Features
 
-- Enables the iQue glyph set from Settings -> Misc -> iQue Deluxe -> Chinese
-  Glyph Set (iQue).
-- Reads glyphs, dialogs, course names, act names, and textures from the player's
-  own iQue ROM.
+- Opens a settings panel from Settings -> Misc -> "sm64iquedx Settings", with
+  the setting list on the left and its description on the right.
+- Four switches -- Chinese font, text, textures, and colourful titles -- each
+  controlling one resource the module reads from the iQue ROM.
+- The switches live in `sm64iquedx.cfg` next to the executable (on Android,
+  beside `dynos/` and `mods/`), and hand edits to that file work as well. At
+  startup the file is reset to all-off when the ROM is missing, and to all-on
+  when text is enabled without the font.
 - Supports desktop and Android builds and can be installed alongside
   `djui_modern`.
 - The upstream tree still builds on its own without the module: every call
@@ -32,7 +36,9 @@ MD5  29047fba820695bd14c5bd7aa1aa4400
 ```
 
 Place it in the game directory, one of its immediate subdirectories, or the user
-directory. The repository contains no ROM or iQue assets.
+directory under any name; once recognised, the module copies it to
+`baserom.cn.z64` in the user directory. The repository contains no ROM or iQue
+assets.
 
 ## Install
 
@@ -71,7 +77,7 @@ The script can also be piped to bash, with the module branch as positional
 argument:
 
 ```sh
-curl -LSs https://raw.githubusercontent.com/Toad114514/sm64iquedx/main/install.sh   | bash -s main --root /path/to/sm64coopdx
+curl -LSs https://raw.githubusercontent.com/Shangshanruo666/sm64iquedx/main/install.sh   | bash -s main --root /path/to/sm64coopdx
 ```
 
 ## Layout

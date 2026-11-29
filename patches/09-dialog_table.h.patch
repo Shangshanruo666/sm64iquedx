@@ -21,8 +21,8 @@ diff --git a/src/pc/dialog_table.h b/src/pc/dialog_table.h
 +// cartridge does not cover keep their vanilla string. Never touches an entry
 +// with `replaced` set, so a mod's text always wins over the pack.
 +//
-+// Called when a level is loaded, not when the settings checkbox flips -- see
-+// sm64iquedx_text_pack_set_enabled() in pc_main.c.
++// Called when a level is loaded and whenever a settings checkbox flips --
++// see sm64iquedx_features_commit() in the module.
 +void sm64iquedx_dialog_table_apply(bool on);
 +
  void dialog_table_reset(void);

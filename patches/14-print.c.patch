@@ -34,7 +34,7 @@ diff --git a/src/game/print.c b/src/game/print.c
 +            // char_to_glyph_index() returns GLYPH_SPACE for it and the vanilla
 +            // path would silently drop it. Expand it here, in the render pass,
 +            // exactly like the official CN render_text_labels().
-+            if (gSm64IqueDxTextPackActive && (u8) sTextLabels[i]->buffer[j] == 0xB0) {
++            if (gSm64IqueDxTitlesActive && (u8) sTextLabels[i]->buffer[j] == 0xB0) {
 +                // Centre the 32x32 block on the label's horizontal anchor -- the
 +                // x print_text_centered() was given: it stored x - length*12/2, so
 +                // adding length*6 recovers the centre.

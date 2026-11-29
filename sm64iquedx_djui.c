@@ -8,6 +8,6 @@ static void sm64iquedx_settings_open(struct DjuiBase *caller) {
 }
 
 void sm64iquedx_draw_setting_button(struct DjuiBase *body) {
-    djui_button_create(body, sm64iquedx_lang_get("TITLE"),
+    djui_button_create(body, sm64iquedx_lang_get("MENU_ENTRY"),
         DJUI_BUTTON_STYLE_NORMAL, sm64iquedx_settings_open);
 }

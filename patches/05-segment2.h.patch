@@ -9,14 +9,16 @@ diff --git a/src/game/segment2.h b/src/game/segment2.h
  #include <PR/ultratypes.h>
  #include <PR/gbi.h>
  #include "dialog_ids.h"
-@@ -9,6 +10,85 @@ extern u8* seg2_course_name_table[];
+@@ -9,6 +10,87 @@ extern u8* seg2_course_name_table[];
  extern u8* seg2_course_name_table_original[];
  extern u8* seg2_act_name_table[];
  extern u8* seg2_act_name_table_original[];
 +
-+// Non-zero when the Chinese (iQue) text pack is the active source for the
-+// in-game dialog and course/act name tables. Owned by the module.
-+extern u8 gSm64IqueDxTextPackActive;
++// Non-zero while each iQue feature is drawing. Owned by the module.
++extern u8 gSm64IqueDxFontActive;
++extern u8 gSm64IqueDxTextActive;
++extern u8 gSm64IqueDxTexturesActive;
++extern u8 gSm64IqueDxTitlesActive;
 +// Repoint every dialog entry and course/act name slot at the active pack.
 +// Implemented in text/define_text.inc.c.
 +void sm64iquedx_apply_text_tables(void);

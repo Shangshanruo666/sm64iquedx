@@ -94,8 +94,8 @@ void sm64iquedx_register_utf8_string(const u8 *str);
 // get_level_name_sm64() and get_star_name_sm64() do exactly that.
 void sm64iquedx_unregister_utf8_string(const u8 *str);
 
-// Returns the CN string for id when the pack is active, otherwise NULL. Never
-// NULL for an in-range id while gSm64IqueDxTextPackActive is set.
+// Returns the CN string for id while the text feature is active, otherwise
+// NULL. Never NULL for an in-range id while gSm64IqueDxTextActive is set.
 const u8 *sm64iquedx_label_get(Sm64IqueDxLabelId id);
 
 #endif // SM64IQUEDX_FONT_H

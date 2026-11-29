@@ -58,8 +58,6 @@ TARGET_FILES = [
     "src/menu/star_select.c",
     "src/menu/intro_geo.h",
     "src/menu/intro_geo.c",
-    "src/pc/configfile.c",
-    "src/pc/configfile.h",
     "src/pc/djui/djui_hud_utils.c",
     "src/pc/lua/utils/smlua_misc_utils.c",
     "src/pc/lua/utils/smlua_text_utils.c",

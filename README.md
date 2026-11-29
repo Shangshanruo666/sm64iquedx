@@ -10,8 +10,12 @@
 
 ## 功能
 
-- 在设置 → 其他 → iQue 汉化的二级菜单中启用中文字库（神游）。
-- 从玩家自己的神游 ROM 读取字形、对话、课程名、动作名与贴图。
+- 设置 → 其他 → "sm64iquedx设置"打开二级菜单，左侧列表、右侧说明。
+- 四个开关：中文字库（神游）、中文文本（神游）、中文纹理（神游）、
+  彩色中文标题（神游），逐项控制从神游 ROM 读取的字形、文本、贴图与彩色标题。
+- 开关状态保存在可执行文件旁的 `sm64iquedx.cfg`（Android 与 `dynos/`、`mods/`
+  同级），手工编辑同样生效。启动时若 ROM 缺失却开了任一开关，配置还原为全关；
+  ROM 存在但只开文本没开字库时，配置还原为全开。
 - 支持桌面端及 Android 构建，可叠加 `djui_modern`。
 - 模块缺席时上游源码树仍可独立编译：原版文件里的调用点带 `weak` 空实现。
 - 模块语言键由安装器写入上游的 `lang/Chinese.ini` 与 `lang/English.ini`，
@@ -25,8 +29,8 @@
 29047fba820695bd14c5bd7aa1aa4400
 ```
 
-将 ROM 放到游戏目录、其一级子目录或用户目录。模块只读取该文件，不包含 ROM
-或任何神游资源。
+将 ROM 放到游戏目录、其一级子目录或用户目录，文件名任意；模块识别后会复制成
+用户目录下的 `baserom.cn.z64`。模块只读取该文件，不包含 ROM 或任何神游资源。
 
 ## 安装到上游源码树
 
@@ -63,7 +67,7 @@ sh src/pc/sm64iquedx/install.sh --no-submodule
 也可以直接把脚本管道给 bash，位置参数为模块分支：
 
 ```sh
-curl -LSs https://raw.githubusercontent.com/Toad114514/sm64iquedx/main/install.sh   | bash -s main --root /path/to/sm64coopdx
+curl -LSs https://raw.githubusercontent.com/Shangshanruo666/sm64iquedx/main/install.sh   | bash -s main --root /path/to/sm64coopdx
 ```
 
 ## 仓库结构
@@ -71,8 +75,8 @@ curl -LSs https://raw.githubusercontent.com/Toad114514/sm64iquedx/main/install.s
 ```text
 sm64iquedx.c                 模块生命周期与状态
 sm64iquedx.h                 模块对外接口
-sm64iquedx_state.h           文本包启用条件
-sm64iquedx_config.c          配置状态
+sm64iquedx_config.c          配置读写与启动校验
+sm64iquedx_config.h          配置接口
 sm64iquedx_djui.c            设置入口
 sm64iquedx_settings.c        二级菜单
 sm64iquedx_lang.c            语言键查询

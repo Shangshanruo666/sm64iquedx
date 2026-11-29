@@ -2,34 +2,44 @@
 #define SM64IQUEDX_H
 
 #include <stdbool.h>
+#include "types.h"
 
 #define SM64IQUEDX_NAME "sm64iquedx"
 #define SM64IQUEDX_DISPLAY_NAME "iQue Deluxe"
 
-// Live state of the text pack: non-zero when the iQue strings and textures are
-// in use. Owned by the module.
-extern unsigned char gSm64IqueDxTextPackActive;
+// 神游 ROM 提供的四组资源，各自独立开关。
+enum Sm64IqueDxFeature {
+    SM64IQUEDX_FEATURE_FONT = 0,   // 中文字库
+    SM64IQUEDX_FEATURE_TEXT,       // 中文文本
+    SM64IQUEDX_FEATURE_TEXTURES,   // 中文纹理
+    SM64IQUEDX_FEATURE_TITLES,     // 彩色中文标题
+    SM64IQUEDX_FEATURE_COUNT
+};
 
-// The player's choice, as stored in the config file. It is the checkbox
-// position, not the live state: the pack cannot run without the iQue ROM.
-extern bool configSm64IqueDxTextPack;
+// 实际生效的开关，非零表示该组资源正在使用。渲染侧的补丁直接读这几个量。
+extern u8 gSm64IqueDxFontActive;
+extern u8 gSm64IqueDxTextActive;
+extern u8 gSm64IqueDxTexturesActive;
+extern u8 gSm64IqueDxTitlesActive;
 
 bool sm64iquedx_init(void);
 void sm64iquedx_on_rom_assets_loaded(void);
 void sm64iquedx_on_level_load(void);
 
-// Whether the iQue ROM is available, which is what makes the pack usable.
-bool sm64iquedx_text_pack_available(void);
+// 配置文件里记录的开关，返回可写的指针供复选框绑定。
+bool *sm64iquedx_feature_flag(enum Sm64IqueDxFeature feature);
 
-// Records the choice and swaps the text tables and textures.
-void sm64iquedx_text_pack_set_enabled(bool enabled);
+// 该开关当前能否打开：需要神游 ROM，中文文本还需要中文字库。
+bool sm64iquedx_feature_available(enum Sm64IqueDxFeature feature);
 
-// The player's stored choice.
-bool sm64iquedx_text_pack_wants(void);
-void sm64iquedx_text_pack_set_wants(bool wanted);
+// 写入配置文件并让改动立即生效，同时处理中文文本对字库的依赖。
+void sm64iquedx_features_commit(void);
 
-// Repoints every dialog entry and course/act name slot at the active pack.
-// Implemented in text/define_text.inc.c.
+// 按配置文件与 ROM 状态重算四个生效开关。
+void sm64iquedx_apply_features(void);
+
+// 把所有对话条目与关卡/任务名指向生效中的文本表。
+// 实现在 text/define_text.inc.c。
 void sm64iquedx_apply_text_tables(void);
 
 bool sm64iquedx_rom_finder_present(void);
@@ -39,4 +49,4 @@ struct DjuiBase;
 void sm64iquedx_settings_create(struct DjuiBase *caller);
 void sm64iquedx_draw_setting_button(struct DjuiBase *body);
 
-#endif
+#endif // SM64IQUEDX_H

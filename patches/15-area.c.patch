@@ -39,7 +39,7 @@ diff --git a/src/game/area.c b/src/game/area.c
  #else
 -            print_text_centered(60, 38, "PRESS");
 -            print_text_centered(60, 20, "START");
-+            if (gSm64IqueDxTextPackActive) {
++            if (gSm64IqueDxTitlesActive) {
 +                // iQue shows "按 Start". "按" is not a single font cell: it is a
 +                // pseudo-glyph assembled from a 2x2 block of coloured HUD cells
 +                // during the render pass (see sm64iquedx_draw_hud_pseudo()). This

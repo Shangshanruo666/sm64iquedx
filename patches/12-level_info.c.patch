@@ -253,7 +253,7 @@ diff --git a/src/game/level_info.c b/src/game/level_info.c
 +    // be dropped before the ASCII path touches it -- otherwise the next vanilla
 +    // name would be walked as UTF-8.
 +    sm64iquedx_unregister_utf8_string(output);
-+    if (gSm64IqueDxTextPackActive && sm64iquedx_utf8_has_multibyte(levelName)) {
++    if (gSm64IqueDxTextActive && sm64iquedx_utf8_has_multibyte(levelName)) {
 +        if (sm64iquedx_utf8_to_engine(output, (s32) sizeof(output), levelName) >= 0) {
 +            return output;
 +        }
@@ -281,7 +281,7 @@ diff --git a/src/game/level_info.c b/src/game/level_info.c
 +    // vanilla conversion would destroy it. This is the star name shown in the
 +    // pause header, on the act selector and on the star-get screen.
 +    sm64iquedx_unregister_utf8_string(output);
-+    if (gSm64IqueDxTextPackActive && sm64iquedx_utf8_has_multibyte(starName)) {
++    if (gSm64IqueDxTextActive && sm64iquedx_utf8_has_multibyte(starName)) {
 +        if (sm64iquedx_utf8_to_engine(output, (s32) sizeof(output), starName) >= 0) {
 +            return output;
 +        }

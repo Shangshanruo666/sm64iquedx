@@ -18,16 +18,16 @@ src/pc/sm64iquedx/
 | --- | --- |
 | `sm64iquedx.c` | 初始化、ROM 状态、关卡载入和关闭 |
 | `sm64iquedx.h` | 模块对外接口 |
-| `sm64iquedx_state.h` | 文本包启用条件的纯函数 |
-| `sm64iquedx_config.c` | 配置项读写 |
+| `sm64iquedx_config.c` | `sm64iquedx.cfg` 读写与启动校验 |
+| `sm64iquedx_config.h` | 配置接口 |
 | `sm64iquedx_font.c` | 中文和彩色 HUD 字形 |
 | `sm64iquedx_rom.c` | 神游 ROM 资源解析 |
 | `sm64iquedx_rom_finder.cpp` | ROM 查找、MD5 校验和用户目录复制 |
 | `sm64iquedx_unicode.c` | UTF-8 与引擎文本转换 |
 | `sm64iquedx_textures.c` | 贴图与能量表几何覆盖 |
 | `sm64iquedx_text.c` | 课程名装饰剥离 |
-| `sm64iquedx_djui.c` | 设置页入口 |
-| `sm64iquedx_settings.c` | 二级菜单 |
+| `sm64iquedx_djui.c` | "其他"面板里的设置入口按钮 |
+| `sm64iquedx_settings.c` | 双栏设置界面（左列开关、右侧说明） |
 | `sm64iquedx_lang.c` | 模块语言键查询 |
 | `sm64iquedx_intro_data.c` | 标题画面显示列表 |
 | `data/` | 编码映射、字库约束和界面数据 |
@@ -40,7 +40,7 @@ src/pc/sm64iquedx/
 ```text
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
-patches/27-Android.mk.android.patch
+patches/25-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -54,8 +54,8 @@ patches/markers.txt
 基线是"上游 + djui_modern 的改动"，内容是"基线再装上本模块"。安装器带
 `--djui_modern` 时用它们替代同名普通补丁。
 
-补丁只包含构建接线、生命周期调用、文本渲染入口、配置项和 DJUI 入口，
-不包含模块实现文件。
+补丁只包含构建接线、生命周期调用、文本渲染入口和 DJUI 入口，不包含模块实现
+文件；配置项由模块自己的 `sm64iquedx.cfg` 管理，不写进上游的 `sm64config.txt`。
 
 ### 生成补丁
 
@@ -143,7 +143,7 @@ python <本仓库>/scripts/make_patches.py   --upstream <干净的上游基线> 
 
 `Android.mk` 只存在于 Android 分支，而补丁要同时覆盖两个平台，所以工作区里
 要放一份改好的 `Android.mk`（Android 基线 + 模块源目录），生成器才能据此
-产出 `27-Android.mk.android.patch`。
+产出 `25-Android.mk.android.patch`。
 
 工作区不需要纳入版本控制，放哪都行；补丁发布后删掉即可，上游 hook 的最终
 形态以 `patches/` 为准。

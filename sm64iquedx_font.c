@@ -340,7 +340,7 @@ bool sm64iquedx_is_cn_string(const u8 *str) {
 
     if (str == NULL) { return false; }
 
-    if (!gSm64IqueDxTextPackActive) { return false; }
+    if (!gSm64IqueDxTextActive) { return false; }
 
     if (sm64iquedx_is_registered_utf8(str)) { return true; }
 
@@ -365,7 +365,7 @@ const u8 *sm64iquedx_label_get(Sm64IqueDxLabelId id) {
     static bool sLabelDone[SM64IQUEDX_LABEL_COUNT];
     static bool sConverting;
 
-    if (!gSm64IqueDxTextPackActive) { return NULL; }
+    if (!gSm64IqueDxTextActive) { return NULL; }
     if ((u32)id >= SM64IQUEDX_LABEL_COUNT) { return NULL; }
 
     // NULL marks an icon label that must use the vanilla glyph.

@@ -56,7 +56,7 @@ NN-原版文件名.android.djui_modern.patch    Android 基线（已装 djui_mod
 | 构建接线 | `Makefile` / `Android.mk` 的 `SRC_DIRS` |
 | 生命周期调用 | `sm64iquedx_init()`、`sm64iquedx_on_level_load()`、`sm64iquedx_on_rom_assets_loaded()` |
 | 文本渲染入口 | 渲染器里的模块调用点 |
-| 配置与界面 | `configSm64IqueDxTextPack`、DJUI 设置入口 |
+| 界面入口 | "其他"面板里的 DJUI 设置按钮 |
 
 模块的字体、ROM 解析、编码转换、贴图覆盖等实现都不进补丁。
 

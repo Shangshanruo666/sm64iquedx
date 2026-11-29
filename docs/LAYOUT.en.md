@@ -17,16 +17,16 @@ store complete modified upstream files.
 | --- | --- |
 | `sm64iquedx.c` | lifecycle, ROM state, and level hooks |
 | `sm64iquedx.h` | module interface |
-| `sm64iquedx_state.h` | pure predicate for enabling the text pack |
-| `sm64iquedx_config.c` | configuration accessors |
+| `sm64iquedx_config.c` | `sm64iquedx.cfg` read/write and startup checks |
+| `sm64iquedx_config.h` | config interface |
 | `sm64iquedx_font.c` | Chinese and coloured HUD glyph rendering |
 | `sm64iquedx_rom.c` | iQue ROM resource parsing |
 | `sm64iquedx_rom_finder.cpp` | ROM lookup and MD5 validation |
 | `sm64iquedx_unicode.c` | UTF-8 and engine text conversion |
 | `sm64iquedx_textures.c` | localised textures and gauge geometry |
 | `sm64iquedx_text.c` | course-name decoration stripping |
-| `sm64iquedx_djui.c` | settings entry |
-| `sm64iquedx_settings.c` | secondary menu |
+| `sm64iquedx_djui.c` | settings button in the Misc panel |
+| `sm64iquedx_settings.c` | two-column settings panel |
 | `sm64iquedx_lang.c` | module language lookup |
 | `sm64iquedx_intro_data.c` | title-screen display lists |
 | `data/` | encoding tables and generated data |
@@ -39,7 +39,7 @@ Patch names follow `djui_modern`:
 ```text
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
-patches/27-Android.mk.android.patch
+patches/25-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -147,7 +147,7 @@ python <this repository>/scripts/make_patches.py   --upstream <clean upstream ba
 `Android.mk` only exists on the Android branch, while the patch set has to
 cover both platforms, so the workspace also holds an edited `Android.mk` (the
 Android baseline plus the module source directory). That is what lets the
-generator produce `27-Android.mk.android.patch`.
+generator produce `25-Android.mk.android.patch`.
 
 The workspace does not need to be version controlled and can live anywhere.
 Delete it once the patches are published; the shipped form of the upstream

@@ -112,7 +112,7 @@ diff --git a/text/define_text.inc.c b/text/define_text.inc.c
 +
 +// Owned by the module at src/pc/sm64iquedx/. Declared here rather than
 +// included, for the same reason as the accessor prototypes above.
-+extern u8 gSm64IqueDxTextPackActive;
++extern u8 gSm64IqueDxTextActive;
 +
  #define DEFINE_DIALOG(id, _1, _2, _3, _4, _5) &dialog_entry_orig_ ## id,
  
@@ -198,7 +198,7 @@ diff --git a/text/define_text.inc.c b/text/define_text.inc.c
  #include "courses_assets.inc.c"
 +
 +// Repoint the active dialog entries and course/act name slots at the pack
-+// selected by gSm64IqueDxTextPackActive. Safe to call repeatedly.
++// selected by gSm64IqueDxTextActive. Safe to call repeatedly.
 +//
 +// IMPORTANT invariant for seg2_course_name_table[] / seg2_act_name_table[]:
 +// the pointers installed here are *static* arrays (.rodata / .data), NOT heap
@@ -247,7 +247,7 @@ diff --git a/text/define_text.inc.c b/text/define_text.inc.c
 +        // policy as `DialogEntry.replaced` for dialogs, for the same reason: a
 +        // mod's text is not translatable.
 +        //
-+        // `sm64iquedx_rom_*` is consulted regardless of gSm64IqueDxTextPackActive because it is
++        // `sm64iquedx_rom_*` is consulted regardless of gSm64IqueDxTextActive because it is
 +        // just the loader's pointer; that keeps the test symmetric, so turning
 +        // the pack *off* still recognises (and replaces) the CN names it
 +        // installed the last time it ran.
@@ -271,7 +271,7 @@ diff --git a/text/define_text.inc.c b/text/define_text.inc.c
 +            seg2_act_name_table[i] = (u8 *)sm64iquedx_act_name_vanilla[i];
 +        }
 +
-+        if (gSm64IqueDxTextPackActive) {
++        if (gSm64IqueDxTextActive) {
 +            // Overlay the rom's names. Without a rom every call returns NULL and
 +            // the vanilla pointers stay -- which is exactly the intended
 +            // behaviour: no cartridge, no Chinese text.
@@ -305,6 +305,6 @@ diff --git a/text/define_text.inc.c b/text/define_text.inc.c
 +    {
 +        extern void sm64iquedx_dialog_table_apply(bool on);
 +        extern bool sm64iquedx_rom_ready(void);
-+        sm64iquedx_dialog_table_apply(gSm64IqueDxTextPackActive && sm64iquedx_rom_ready());
++        sm64iquedx_dialog_table_apply(gSm64IqueDxTextActive && sm64iquedx_rom_ready());
 +    }
 +}

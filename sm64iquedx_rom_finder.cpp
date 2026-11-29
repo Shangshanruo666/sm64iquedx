@@ -36,7 +36,7 @@ static bool is_ique_rom(const std::string &romPath) {
 }
 
 // Stable user-folder copy used on later launches.
-#define IQUE_ROM_COPY_NAME "baserom.ique.z64"
+#define IQUE_ROM_COPY_NAME "baserom.cn.z64"
 
 static bool is_direct_child_of(const std::string &path, const char *dir) {
     std::error_code ec;
