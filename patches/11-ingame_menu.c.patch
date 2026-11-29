@@ -1,7 +1,7 @@
 diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
 --- a/src/game/ingame_menu.c
 +++ b/src/game/ingame_menu.c
-@@ -40,6 +40,238 @@
+@@ -40,6 +40,248 @@
  #include "menu/ingame_text.h"
  #include "pc/dialog_table.h"
  
@@ -203,26 +203,36 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
 +        return ch;
 +    }
 +
-+    // A UTF-8 lead byte in a vanilla string means the pack's text is still in
-+    // place while its font is off -- a checkbox flipped between the level load
-+    // and the dialog, or a string the module never owned. Skip the whole
-+    // character and let the renderer fall back to '?': walking it byte by byte
-+    // draws one garbage cell per byte, which is what it looked like before.
-+    // Vanilla dialog strings cannot start a sequence here: the only codes above
-+    // 0x7F they use are the space (0x9E, a continuation byte) and the
-+    // terminator/newline handled above.
-+    if (byte >= 0xC2 && byte <= 0xF4) {
-+        s32 const len = (byte < 0xE0) ? 2 : ((byte < 0xF0) ? 3 : 4);
-+        s32 i;
++    // Anything outside the vanilla repertoire becomes '?' instead of a garbage
++    // cell. With the text feature off the renderer only understands single
++    // bytes, so a UTF-8 string that is still installed somewhere -- a string
++    // the module never owned, a mod's, or one left over from before the toggle
++    // -- would otherwise draw one bad quad per byte.
++    //
++    // The vanilla US repertoire is small: 0x00..0x7F, the space token 0x9E,
++    // the quotes 0xF5/0xF6, the star and bullet glyphs 0xFA/0xFC/0xFD, and the
++    // newline/terminator handled above. Every other high byte is either a
++    // UTF-8 lead or continuation byte and has no glyph in this font.
++    if (byte >= 0x80
++        && byte != DIALOG_CHAR_SPACE
++        && byte != 0xF5 && byte != 0xF6
++        && byte != 0xFA && byte != 0xFC && byte != 0xFD) {
++        s32 len = 1;
 +
-+        for (i = 1; i < len; i++) {
-+            if ((str[pos + i] & 0xC0) != 0x80) { break; }
++        // Consume a whole UTF-8 sequence so one character yields one '?'.
++        if (byte >= 0xC2 && byte <= 0xF4) {
++            s32 const want = (byte < 0xE0) ? 2 : ((byte < 0xF0) ? 3 : 4);
++            s32 i;
++
++            for (i = 1; i < want; i++) {
++                if ((str[pos + i] & 0xC0) != 0x80) { break; }
++            }
++            if (i == want) { len = want; }
 +        }
-+        if (i == len) {
-+            ch.kind = SM64IQUEDX_CHAR_MISSING;
-+            ch.length = len;
-+            return ch;
-+        }
++
++        ch.kind = SM64IQUEDX_CHAR_MISSING;
++        ch.length = len;
++        return ch;
 +    }
 +
 +    ch.kind = SM64IQUEDX_CHAR_LEGACY;
@@ -240,7 +250,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  u16 gDialogColorFadeTimer;
  s8 gLastDialogLineNum;
  s32 gDialogVariable;
-@@ -458,16 +690,31 @@ f32 get_generic_dialog_width(u8* dialog) {
+@@ -458,16 +700,31 @@ f32 get_generic_dialog_width(u8* dialog) {
      f32 largestWidth = 0;
      f32 width = 0;
      u8* d = dialog;
@@ -277,7 +287,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      return largestWidth;
  #endif
  }
-@@ -482,9 +729,19 @@ f32 get_generic_ascii_string_width(const char* ascii) {
+@@ -482,9 +739,19 @@ f32 get_generic_ascii_string_width(const char* ascii) {
  f32 get_generic_dialog_height(u8* dialog) {
      s32 lines = 0;
      u8* d = dialog;
@@ -300,7 +310,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
      return lines * 14;
  }
-@@ -508,6 +765,11 @@ void print_generic_ascii_string(s16 x, s16 y, const char* ascii) {
+@@ -508,6 +775,11 @@ void print_generic_ascii_string(s16 x, s16 y, const char* ascii) {
  #define MAX_STRING_WIDTH 16
  #endif
  
@@ -312,7 +322,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  /**
   * Prints a generic white string.
   * In JP/EU a IA1 texture is used but in US a IA4 texture is used.
-@@ -516,6 +778,10 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -516,6 +788,10 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
      UNUSED s8 mark = DIALOG_MARK_NONE; // unused in EU
      s32 strPos = 0;
      u8 lineNum = 1;
@@ -323,7 +333,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
      s16 xCoord = x;
      s16 yCoord = 240 - y;
-@@ -525,8 +791,59 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -525,8 +801,59 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
      create_dl_translation_matrix(MENU_MTX_PUSH, x, y, 0.0f);
  #endif
  
@@ -385,7 +395,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
              case DIALOG_CHAR_SPACE:
                  xCoord += 5;
-@@ -539,41 +856,41 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -539,41 +866,41 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
              case DIALOG_CHAR_LOWER_A_GRAVE:
              case DIALOG_CHAR_LOWER_A_CIRCUMFLEX:
              case DIALOG_CHAR_LOWER_A_UMLAUT:
@@ -436,7 +446,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
                  break;
  #else // i.e. not EU
              case DIALOG_CHAR_DAKUTEN:
-@@ -628,11 +945,11 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -628,11 +955,11 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
                  break; // ? needed to match
              default:
  #ifdef VERSION_EU
@@ -451,7 +461,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
                  if (mark != DIALOG_MARK_NONE) {
                      create_dl_translation_matrix(MENU_MTX_PUSH, 5.0f, 5.0f, 0.0f);
                      render_generic_char(mark + 0xEF);
-@@ -643,13 +960,13 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -643,13 +970,13 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
  #if defined(VERSION_JP) || defined(VERSION_SH)
                  create_dl_translation_matrix(MENU_MTX_NOPUSH, 10.0f, 0.0f, 0.0f);
  #else
@@ -467,7 +477,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
  
  #ifndef VERSION_EU
-@@ -658,8 +975,7 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -658,8 +985,7 @@ void print_generic_string(s16 x, s16 y, const u8 *str) {
  }
  
  #ifdef VERSION_EU
@@ -477,7 +487,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      gDPPipeSync(gDisplayListHead++);
      gDPSetTextureImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, fontLUT[chr]);
-@@ -684,6 +1000,38 @@ void print_hud_lut_string(s8 hudLUT, s16 x, s16 y, const u8 *str) {
+@@ -684,6 +1010,38 @@ void print_hud_lut_string(s8 hudLUT, s16 x, s16 y, const u8 *str) {
  
      u32 xStride; // X separation
  
@@ -516,7 +526,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      if (hudLUT == HUD_LUT_JPMENU) {
          xStride = 16;
      } else { // HUD_LUT_GLOBAL
-@@ -758,27 +1106,108 @@ void print_menu_char_umlaut(s16 x, s16 y, u8 chr) {
+@@ -758,27 +1116,108 @@ void print_menu_char_umlaut(s16 x, s16 y, u8 chr) {
  }
  #endif
  
@@ -630,7 +640,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
                  break;
  #else
              case DIALOG_CHAR_DAKUTEN:
-@@ -792,19 +1221,21 @@ void print_menu_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -792,19 +1231,21 @@ void print_menu_generic_string(s16 x, s16 y, const u8 *str) {
                  curX += 4;
                  break;
              default:
@@ -657,7 +667,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
                      mark = DIALOG_MARK_NONE;
                  }
-@@ -812,13 +1243,102 @@ void print_menu_generic_string(s16 x, s16 y, const u8 *str) {
+@@ -812,11 +1253,100 @@ void print_menu_generic_string(s16 x, s16 y, const u8 *str) {
  #if defined(VERSION_JP) || defined(VERSION_SH)
                  curX += 9;
  #else
@@ -667,9 +677,9 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          }
 -        strPos++;
 +        // strPos already advanced by ch.length above.
-     }
- }
- 
++    }
++}
++
 +// print_menu_generic_string() for a list that cannot fit a 16px CN cell.
 +//
 +// The file-select score table prints 17 rows 12px apart, and the vanilla 8px
@@ -697,7 +707,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
 +    if (!cn) {
 +        print_menu_generic_string(x, y, str);
 +        return;
-+    }
+     }
 +
 +    // One pass to decide: a CN buffer with no CJK in it (a mod's English name,
 +    // which is registered as UTF-8 all the same) must go through the normal
@@ -757,12 +767,10 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
 +    // start with a fresh texture load, but the score column next to the name is
 +    // 8x8 -- leave the tile the way the vanilla path expects.
 +    restore_menu_ia8_text_tile();
-+}
-+
+ }
+ 
  void print_credits_string(s16 x, s16 y, const u8 *str) {
-     s32 strPos = 0;
-     void **fontLUT = segmented_to_virtual(main_credits_font_lut);
-@@ -918,10 +1438,21 @@ void handle_menu_scrolling(s8 scrollDirection, s8 *currentIndex, s8 minIndex, s8
+@@ -918,10 +1448,21 @@ void handle_menu_scrolling(s8 scrollDirection, s8 *currentIndex, s8 minIndex, s8
  s16 get_str_x_pos_from_center(s16 centerPos, u8 *str, UNUSED f32 scale) {
      s16 strPos = 0;
      f32 spacesWidth = 0.0f;
@@ -787,7 +795,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
      // return the x position of where the string starts as half the string's
      // length from the position of the provided center.
-@@ -955,10 +1486,21 @@ s16 get_str_x_pos_from_center_scale(s16 centerPos, u8 *str, f32 scale) {
+@@ -955,10 +1496,21 @@ s16 get_str_x_pos_from_center_scale(s16 centerPos, u8 *str, f32 scale) {
  s16 get_string_width(u8 *str) {
      s16 strPos = 0;
      s16 width = 0;
@@ -812,7 +820,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
      return width;
  }
-@@ -1093,8 +1635,20 @@ bool handle_dialog_hook(s32 dialogId) {
+@@ -1093,8 +1645,20 @@ bool handle_dialog_hook(s32 dialogId) {
      }
  
      free(sOverrideDialogHookString);
@@ -834,7 +842,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      } else {
          sOverrideDialogHookString = NULL;
      }
-@@ -1210,7 +1764,33 @@ void render_dialog_box_type(struct DialogEntry *dialog, s8 linesPerBox) {
+@@ -1210,7 +1774,33 @@ void render_dialog_box_type(struct DialogEntry *dialog, s8 linesPerBox) {
      f32 dialogWidth = 130 * 1.1f;
      if (dialogWidth < gDialogMinWidth) dialogWidth = gDialogMinWidth;
      create_dl_translation_matrix(MENU_MTX_PUSH, X_VAL1, Y_VAL1, 0);
@@ -869,7 +877,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      gSPDisplayList(gDisplayListHead++, dl_draw_text_bg_box);
      gSPPopMatrix(gDisplayListHead++, G_MTX_MODELVIEW);
-@@ -1282,6 +1862,28 @@ void render_generic_dialog_char_at_pos(struct DialogEntry *dialog, s16 x, s16 y,
+@@ -1282,6 +1872,28 @@ void render_generic_dialog_char_at_pos(struct DialogEntry *dialog, s16 x, s16 y,
  #define Y_VAL3 16
  #endif
  
@@ -898,7 +906,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
  void handle_dialog_scroll_page_state(s8 lineNum, s8 totalLines, s8 *pageState, s8 *xMatrix)
  #else
-@@ -1299,7 +1901,7 @@ void handle_dialog_scroll_page_state(s8 lineNum, s8 totalLines, s8 *pageState, s
+@@ -1299,7 +1911,7 @@ void handle_dialog_scroll_page_state(s8 lineNum, s8 totalLines, s8 *pageState, s
  #ifdef VERSION_EU
      gDialogY += 16;
  #else
@@ -907,7 +915,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      linePos[0] = 0;
  #endif
-@@ -1453,6 +2055,14 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
+@@ -1453,6 +2065,14 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
  
      u8 *str = sOverrideDialogHookString != NULL ? sOverrideDialogHookString : segmented_to_virtual(dialog->str);
      s8 lineNum = 1;
@@ -922,7 +930,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      s8 totalLines;
  
-@@ -1467,12 +2077,19 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
+@@ -1467,12 +2087,19 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
      s16 linePos = 0;
  #endif
  
@@ -944,7 +952,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
  
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
-@@ -1486,7 +2103,19 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
+@@ -1486,7 +2113,19 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
  #ifdef VERSION_EU
          gDialogY -= gDialogScrollOffsetY;
  #else
@@ -964,7 +972,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          sDialogOffsetPrev = gDialogScrollOffsetY;
          sDialogOffsetPos = gDisplayListHead;
          create_dl_translation_matrix(MENU_MTX_NOPUSH, 0, (f32) sDialogOffsetPrev, 0);
-@@ -1494,12 +2123,60 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
+@@ -1494,12 +2133,60 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
      }
  
  #ifndef VERSION_EU
@@ -1027,7 +1035,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
          switch (strChar) {
              case DIALOG_CHAR_TERMINATOR:
-@@ -1701,7 +2378,7 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
+@@ -1701,7 +2388,7 @@ void handle_dialog_text_and_pages(s8 colorMode, struct DialogEntry *dialog, s8 l
          }
  #endif
  
@@ -1036,7 +1044,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
      gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
  
-@@ -1733,7 +2410,24 @@ void render_dialog_triangle_choice(void) {
+@@ -1733,7 +2420,24 @@ void render_dialog_triangle_choice(void) {
          handle_menu_scrolling(MENU_SCROLL_HORIZONTAL, &gDialogLineNum, 1, 2);
      }
  
@@ -1062,7 +1070,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      if (gDialogBoxType == DIALOG_TYPE_ROTATE) {
          gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, 255);
-@@ -1774,7 +2468,14 @@ void render_dialog_string_color(s8 linesPerBox) {
+@@ -1774,7 +2478,14 @@ void render_dialog_string_color(s8 linesPerBox) {
      f32 triangleOffset = gDialogMinWidth - 143;
      if (triangleOffset < 0) triangleOffset = 0;
  
@@ -1078,7 +1086,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      create_dl_scale_matrix(MENU_MTX_NOPUSH, X_Y_VAL6, X_Y_VAL6, 1.0f);
      create_dl_rotation_matrix(MENU_MTX_NOPUSH, -DEFAULT_DIALOG_BOX_ANGLE, 0, 0, 1.0f);
  
-@@ -1897,6 +2598,60 @@ void render_dialog_entries(void) {
+@@ -1897,6 +2608,60 @@ void render_dialog_entries(void) {
          return;
      }
  
@@ -1139,7 +1147,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
      gDialogX = 0;
      gDialogY = 0;
-@@ -1945,13 +2700,15 @@ void render_dialog_entries(void) {
+@@ -1945,13 +2710,15 @@ void render_dialog_entries(void) {
          case DIALOG_STATE_HORIZONTAL:
              gDialogScrollOffsetY += dialog->linesPerBox * 2;
  
@@ -1157,7 +1165,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
              break;
          case DIALOG_STATE_CLOSING:
-@@ -1986,13 +2743,13 @@ void render_dialog_entries(void) {
+@@ -1986,13 +2753,13 @@ void render_dialog_entries(void) {
      render_dialog_box_type(dialog, dialog->linesPerBox);
  
  #ifdef VERSION_EU
@@ -1174,7 +1182,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          scissorY = ensure_nonnegative(gDialogOverrideY + 5);
      }
  
-@@ -2185,6 +2942,8 @@ void do_cutscene_handler(void) {
+@@ -2185,6 +2952,8 @@ void do_cutscene_handler(void) {
  
  // "Dear Mario" message handler
  void print_peach_letter_message(void) {
@@ -1183,7 +1191,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      struct DialogEntry *dialog = dialog_table_get(gDialogID);
  
      const u8* str = sOverrideDialogHookString != NULL ? sOverrideDialogHookString : dialog->str;
-@@ -2363,16 +3122,40 @@ u8 gTextCourseArr[][7] = {
+@@ -2363,16 +3132,40 @@ u8 gTextCourseArr[][7] = {
  #else
  #define CRS_NUM_X1 100
  #endif
@@ -1224,7 +1232,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
  
  void render_pause_my_score_coins(void) {
-@@ -2387,17 +3170,56 @@ void render_pause_my_score_coins(void) {
+@@ -2387,17 +3180,56 @@ void render_pause_my_score_coins(void) {
      };
  #define textMyScore textMyScore[gInGameLanguage]
  #else
@@ -1286,7 +1294,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      u8 starFlags;
  
      starFlags = save_file_get_star_flags(gCurrSaveFileNum - 1, gCurrCourseNum - 1);
-@@ -2416,19 +3238,25 @@ void render_pause_my_score_coins(void) {
+@@ -2416,19 +3248,25 @@ void render_pause_my_score_coins(void) {
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
      if (courseIndex < COURSE_STAGES_COUNT && save_file_get_course_star_count(gCurrSaveFileNum - 1, courseIndex) != 0) {
@@ -1314,7 +1322,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          print_generic_string(CRS_NUM_X1, 157, strCourseNum);
  #endif
  
-@@ -2441,19 +3269,19 @@ void render_pause_my_score_coins(void) {
+@@ -2441,19 +3279,19 @@ void render_pause_my_score_coins(void) {
              print_generic_string(ACT_NAME_X, 140, actName);
          }
  #ifndef VERSION_JP
@@ -1338,7 +1346,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
      gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
  }
-@@ -2469,8 +3297,8 @@ void render_pause_my_score_coins(void) {
+@@ -2469,8 +3307,8 @@ void render_pause_my_score_coins(void) {
  #endif
  
  void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
@@ -1349,7 +1357,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
      u8 textNormalUpClose[][20] = {
          { TEXT_NORMAL_UPCLOSE },
-@@ -2485,8 +3313,8 @@ void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
+@@ -2485,8 +3323,8 @@ void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
  #define textNormalUpClose textNormalUpClose[gInGameLanguage]
  #define textNormalFixed   textNormalFixed[gInGameLanguage]
  #else
@@ -1360,7 +1368,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
  
      handle_menu_scrolling(MENU_SCROLL_HORIZONTAL, index, 1, 2);
-@@ -2494,10 +3322,27 @@ void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
+@@ -2494,10 +3332,27 @@ void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1392,7 +1400,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
      create_dl_translation_matrix(MENU_MTX_PUSH, ((index[0] - 1) * xIndex) + x, y + Y_VAL7, 0);
-@@ -2524,8 +3369,15 @@ void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
+@@ -2524,8 +3379,15 @@ void render_pause_camera_options(s16 x, s16 y, s8 *index, s16 xIndex) {
  #endif
  
  void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
@@ -1410,7 +1418,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
  #ifdef VERSION_EU
      u8 textContinue[][10] = {
-@@ -2548,9 +3400,9 @@ void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
+@@ -2548,9 +3410,9 @@ void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
  #define textExitCourse   textExitCourse[gInGameLanguage]
  #define textCameraAngleR textCameraAngleR[gInGameLanguage]
  #else
@@ -1423,7 +1431,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
  
      handle_menu_scrolling(MENU_SCROLL_VERTICAL, index, 1, 4);
-@@ -2560,7 +3412,7 @@ void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
+@@ -2560,7 +3422,7 @@ void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
  
      print_generic_string(x + 10, y - 2, textContinue);
      print_generic_string(x + 10, y - 17, textExitCourse);
@@ -1432,7 +1440,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      if (index[0] != 4) {
          print_generic_string(x + 10, y - 47, textCameraAngleR);
-@@ -2630,12 +3482,83 @@ void highlight_last_course_complete_stars(void) {
+@@ -2630,12 +3492,83 @@ void highlight_last_course_complete_stars(void) {
      gDialogLineNum = courseDone;
  }
  
@@ -1517,7 +1525,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
      print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(
                           SCREEN_WIDTH / 2, textPause, 12.0f), 81, textPause);
-@@ -2651,7 +3574,7 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
+@@ -2651,7 +3584,7 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
  
      u8 str[COURSE_STAGES_COUNT * 2];
  
@@ -1526,7 +1534,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      u8 starFlags = save_file_get_star_flags(fileNum, courseNum);
      u16 starCount = save_file_get_course_star_count(fileNum, courseNum);
-@@ -2686,12 +3609,51 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
+@@ -2686,12 +3619,51 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
      print_generic_string(x + 14, y + 13, str);
  }
  
@@ -1579,7 +1587,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
  
      u8 strVal[8];
-@@ -2725,12 +3687,15 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
+@@ -2725,12 +3697,15 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1601,7 +1609,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      if (gDialogLineNum < COURSE_STAGES_COUNT) {
          render_pause_castle_course_stars(x, y, gCurrSaveFileNum - 1, gDialogLineNum);
-@@ -2744,23 +3709,126 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
+@@ -2744,23 +3719,126 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
          print_generic_string(x - 17, y + 30, courseName);
  #endif
      } else {
@@ -1731,7 +1739,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #define INDEX_FLAGS (COURSE_COUNT + 1)
  #define INDEX_MIN (-1)
  #define INDEX_MAX (INDEX_FLAGS + 1)
-@@ -2785,11 +3853,27 @@ static u32 pause_castle_get_stars(s32 index) {
+@@ -2785,11 +3863,27 @@ static u32 pause_castle_get_stars(s32 index) {
      return 0;
  }
  
@@ -1761,7 +1769,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
  #endif
      print_generic_string(x - width / 2, y, courseName);
-@@ -2853,7 +3937,7 @@ static void render_pause_castle_course_stars_extended(s16 x, s16 y) {
+@@ -2853,7 +3947,7 @@ static void render_pause_castle_course_stars_extended(s16 x, s16 y) {
  
      // Render the 100 coins star next to the coin counter for main courses
      if (isMainCourse && (stars & 0x40)) {
@@ -1770,7 +1778,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          print_generic_string(x + 89, y - 5, textStar);
      }
  
-@@ -2894,18 +3978,29 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
+@@ -2894,18 +3988,29 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1808,7 +1816,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          render_pause_castle_course_stars_extended(x + 20, y);
          print_generic_string(x + 54, y - 5, textCoin);
          int_to_str(save_file_get_course_coin_score(gCurrSaveFileNum - 1, gDialogLineNum), textCoinCount);
-@@ -2920,7 +4015,7 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
+@@ -2920,7 +4025,7 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
  
      // Castle stars (25)
      else if (gDialogLineNum == INDEX_CASTLE_STARS) {
@@ -1817,7 +1825,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          u8 textStarCount[8];
          render_pause_castle_course_name(courseName + 3, 160, y + 30);
          print_generic_string(x + 60, y + 13, textStar);
-@@ -3093,8 +4188,8 @@ void print_hud_course_complete_string(s8 str) {
+@@ -3093,8 +4198,8 @@ void print_hud_course_complete_string(s8 str) {
          { TEXT_HUD_CONGRATULATIONS_DE }
      };
  #else
@@ -1828,7 +1836,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
  
      u8 colorFade = sins(gDialogColorFadeTimer) * 50.0f + 200.0f;
-@@ -3103,6 +4198,12 @@ void print_hud_course_complete_string(s8 str) {
+@@ -3103,6 +4208,12 @@ void print_hud_course_complete_string(s8 str) {
      gDPSetEnvColor(gDisplayListHead++, colorFade, colorFade, colorFade, 255);
  
      if (str == HUD_PRINT_HISCORE) {
@@ -1841,7 +1849,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
          print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textHiScore[gInGameLanguage], 12.0f),
                    36, textHiScore[gInGameLanguage]);
-@@ -3110,6 +4211,12 @@ void print_hud_course_complete_string(s8 str) {
+@@ -3110,6 +4221,12 @@ void print_hud_course_complete_string(s8 str) {
          print_hud_lut_string(HUD_LUT_GLOBAL, TXT_HISCORE_X, TXT_HISCORE_Y, textHiScore);
  #endif
      } else { // HUD_PRINT_CONGRATULATIONS
@@ -1854,7 +1862,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
          print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textCongratulations[gInGameLanguage], 12.0f),
                    67, textCongratulations[gInGameLanguage]);
-@@ -3210,9 +4317,9 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3210,9 +4327,9 @@ void render_course_complete_lvl_info_and_hud_str(void) {
      u8 textSymStar[] = { GLYPH_STAR, GLYPH_SPACE };
  #define textCourse gTextCourseArr[gInGameLanguage]
  #else
@@ -1867,7 +1875,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      u8 textSymStar[] = { GLYPH_STAR, GLYPH_SPACE };
  #endif
      u8 *name;
-@@ -3224,6 +4331,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3224,6 +4341,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
          play_star_fanfare_and_flash_hud(1, 1 << (gLastCompletedStarNum - 1));
  
          name = (u8*) get_star_name_sm64(gLastCompletedCourseNum, gLastCompletedStarNum, 1);
@@ -1881,7 +1889,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
          gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
          int_to_str(gLastCompletedCourseNum, strCourseNum);
-@@ -3236,6 +4350,17 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3236,6 +4360,17 @@ void render_course_complete_lvl_info_and_hud_str(void) {
          gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
      } else if ((gLastCompletedCourseNum == COURSE_BITDW || gLastCompletedCourseNum == COURSE_BITFS) && gLastCollectedStarOrKey == 1) {
          name = (u8*) get_level_name_sm64(gLastCompletedCourseNum, gCurrLevelNum, gCurrAreaIndex, 1) + 3;
@@ -1899,7 +1907,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
          gDPSetEnvColor(gDisplayListHead++, 0, 0, 0, gDialogTextAlpha);
  #ifdef VERSION_EU
-@@ -3257,6 +4382,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3257,6 +4392,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
          return;
      } else {
          name = (u8*) get_level_name_sm64(gLastCompletedCourseNum, gLastCompletedStarNum, gCurrAreaIndex, 1) + 3;
@@ -1913,7 +1921,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          print_hud_course_complete_coins(118, 103);
          play_star_fanfare_and_flash_hud(1, 1 << (gLastCompletedStarNum - 1));
      }
-@@ -3336,10 +4468,10 @@ void render_save_confirmation(s16 x, s16 y, s8 *index, s16 sp6e)
+@@ -3336,10 +4478,10 @@ void render_save_confirmation(s16 x, s16 y, s8 *index, s16 sp6e)
  #define textContinueWithoutSave textContinueWithoutSaveArr[gInGameLanguage]
      s16 xOffset = get_str_x_pos_from_center(160, textContinueWithoutSaveArr[gInGameLanguage], 12.0f);
  #else
