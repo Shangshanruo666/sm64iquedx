@@ -229,7 +229,7 @@ diff --git a/src/game/level_info.c b/src/game/level_info.c
              const u8 *courseName = segmented_to_virtual(courseNameTbl[courseNum - COURSE_BOB]);
              convert_string_sm64_to_ascii(output, courseName + 3);
              charCase = MIN(charCase, 0); // Don't need to capitalize vanilla course names
-@@ -407,6 +573,31 @@ const u8 *get_level_name_sm64(s16 courseNum, s16 levelNum, s16 areaIndex, s16 ch
+@@ -407,6 +573,33 @@ const u8 *get_level_name_sm64(s16 courseNum, s16 levelNum, s16 areaIndex, s16 ch
      static u8 output[256];
      char levelName[256];
      snprintf(levelName, 256, " %d %s", courseNum, get_level_name_ascii(courseNum, levelNum, areaIndex, charCase));
@@ -253,7 +253,9 @@ diff --git a/src/game/level_info.c b/src/game/level_info.c
 +    // be dropped before the ASCII path touches it -- otherwise the next vanilla
 +    // name would be walked as UTF-8.
 +    sm64iquedx_unregister_utf8_string(output);
-+    if (gSm64IqueDxTextActive && sm64iquedx_utf8_has_multibyte(levelName)) {
++    // The font switch decides whether Chinese can be drawn; the text switch
++    // only decides whose strings are used.
++    if (gSm64IqueDxFontActive && sm64iquedx_utf8_has_multibyte(levelName)) {
 +        if (sm64iquedx_utf8_to_engine(output, (s32) sizeof(output), levelName) >= 0) {
 +            return output;
 +        }
@@ -261,7 +263,7 @@ diff --git a/src/game/level_info.c b/src/game/level_info.c
      convert_string_ascii_to_sm64(output, levelName, false);
      return output;
  }
-@@ -428,7 +619,10 @@ const char *get_star_name_ascii(s16 courseNum, s16 starNum, s16 charCase) {
+@@ -428,7 +621,10 @@ const char *get_star_name_ascii(s16 courseNum, s16 starNum, s16 charCase) {
      // Main courses: BOB to RR
      else if (COURSE_IS_MAIN_COURSE(courseNum)) {
          if (starIndex >= 0 && starIndex < MAX_ACTS) {
@@ -273,7 +275,7 @@ diff --git a/src/game/level_info.c b/src/game/level_info.c
              const u8 *starName = segmented_to_virtual(actNameTable[(courseNum - COURSE_BOB) * MAX_ACTS + starIndex]);
              convert_string_sm64_to_ascii(output, starName);
              charCase = MIN(charCase, 0); // Don't need to capitalize vanilla act names
-@@ -473,6 +667,15 @@ const char *get_star_name_ascii(s16 courseNum, s16 starNum, s16 charCase) {
+@@ -473,6 +669,15 @@ const char *get_star_name_ascii(s16 courseNum, s16 starNum, s16 charCase) {
  const u8 *get_star_name_sm64(s16 courseNum, s16 starNum, s16 charCase) {
      static u8 output[256];
      const char *starName = get_star_name_ascii(courseNum, starNum, charCase);
@@ -281,7 +283,7 @@ diff --git a/src/game/level_info.c b/src/game/level_info.c
 +    // vanilla conversion would destroy it. This is the star name shown in the
 +    // pause header, on the act selector and on the star-get screen.
 +    sm64iquedx_unregister_utf8_string(output);
-+    if (gSm64IqueDxTextActive && sm64iquedx_utf8_has_multibyte(starName)) {
++    if (gSm64IqueDxFontActive && sm64iquedx_utf8_has_multibyte(starName)) {
 +        if (sm64iquedx_utf8_to_engine(output, (s32) sizeof(output), starName) >= 0) {
 +            return output;
 +        }

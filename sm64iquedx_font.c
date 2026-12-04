@@ -340,7 +340,11 @@ bool sm64iquedx_is_cn_string(const u8 *str) {
 
     if (str == NULL) { return false; }
 
-    if (!gSm64IqueDxTextActive) { return false; }
+    // A string is drawn with the CJK renderer whenever the font is on: the
+    // registry only holds strings the CJK converter produced, and the cartridge
+    // tables are only reachable while the text switch is on, which requires the
+    // font anyway.
+    if (!gSm64IqueDxFontActive) { return false; }
 
     if (sm64iquedx_is_registered_utf8(str)) { return true; }
 

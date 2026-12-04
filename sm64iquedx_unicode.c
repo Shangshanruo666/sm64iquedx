@@ -510,15 +510,16 @@ s32 sm64iquedx_utf8_to_ascii(char *out, s32 cap, const char *src) {
     return n;
 }
 
-// Mod text is UTF-8. While the text feature is off nothing here applies: the
-// string takes the path a build without the module takes, which is the vanilla
-// converter -- every byte the font map does not know becomes a space (0x9E).
+// Mod text is UTF-8. Drawing it is what the font switch decides, not the text
+// switch: the text switch only says whether the cartridge's own strings are
+// installed. Without the font every byte outside the font map becomes a space
+// (0x9E), which is the vanilla converter's answer.
 u8 *sm64iquedx_text_from_utf8(const char *src) {
     u8 *out;
 
     if (src == NULL) { return NULL; }
 
-    if (!gSm64IqueDxTextActive || !sm64iquedx_utf8_has_multibyte(src)) {
+    if (!gSm64IqueDxFontActive || !sm64iquedx_utf8_has_multibyte(src)) {
         return convert_string_ascii_to_sm64(NULL, src, false);
     }
 

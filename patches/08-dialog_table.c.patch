@@ -135,7 +135,7 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
  struct DialogEntry* dialog_table_get(s32 dialogId) {
      if (!IS_VALID_DIALOG(dialogId)) {
          return NULL;
-@@ -57,6 +143,92 @@ struct DialogEntry* dialog_table_get(s32 dialogId) {
+@@ -57,6 +143,94 @@ struct DialogEntry* dialog_table_get(s32 dialogId) {
      return gDialogTable->buffer[dialogId];
  }
  
@@ -155,11 +155,13 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +
 +    // The string the caller builds next is built for the switch position in
 +    // effect now, so that is what the entry will be holding.
-+    sReplacedMode[dialogId] = gSm64IqueDxTextActive ? 1 : 0;
++    sReplacedMode[dialogId] = gSm64IqueDxFontActive ? 1 : 0;
 +}
 +
-+static void sm64iquedx_dialog_apply_replaced(u32 i, struct DialogEntry *dialog, bool on) {
-+    s8 const mode = on ? 1 : 0;
++static void sm64iquedx_dialog_apply_replaced(u32 i, struct DialogEntry *dialog) {
++    // What the entry holds depends on the font switch, not on the text switch:
++    // sm64iquedx_text_from_utf8() draws Chinese whenever the font is on.
++    s8 const mode = gSm64IqueDxFontActive ? 1 : 0;
 +    u8 *fresh;
 +
 +    if (dialog->text == NULL) { return; }
@@ -203,7 +205,7 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +        // A mod's text is left alone while the pack is on. With the pack off
 +        // the text is converted the way vanilla converts it.
 +        if (dialog->replaced) {
-+            sm64iquedx_dialog_apply_replaced(i, dialog, on);
++            sm64iquedx_dialog_apply_replaced(i, dialog);
 +            continue;
 +        }
 +
@@ -228,7 +230,7 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
  void dialog_table_reset(void) {
      DialogTable *table = gDialogTable;
  
-@@ -83,18 +255,18 @@ void dialog_table_reset(void) {
+@@ -83,18 +257,18 @@ void dialog_table_reset(void) {
  void dialog_table_shutdown(void) {
      DialogTable *table = gDialogTable;
  
