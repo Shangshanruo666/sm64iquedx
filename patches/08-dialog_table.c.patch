@@ -1,7 +1,7 @@
 diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 --- a/src/pc/dialog_table.c
 +++ b/src/pc/dialog_table.c
-@@ -8,27 +8,81 @@
+@@ -8,27 +8,74 @@
  #include "game/level_info.h"
  #include "pc/platform.h"
  #include <stdlib.h>
@@ -84,19 +84,12 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +    (void)src; return NULL;
 +}
 +
-+#if defined(__GNUC__)
-+__attribute__((weak))
-+#endif
-+u8 *sm64iquedx_text_vanilla(const char *src) {
-+    (void)src; return NULL;
-+}
-+
 +static struct DialogEntry *dialog_table_alloc_from(DialogTable *table, s32 *dialogId) {
 +    if (table == NULL) { return NULL; }
  
      if (table->count >= MAX_ALLOCATED_DIALOGS) {
          LOG_LUA_WARNING("Dialog limit reached! (%d max)", MAX_ALLOCATED_DIALOGS);
-@@ -49,6 +103,45 @@ struct DialogEntry* dialog_table_alloc(s32 *dialogId) {
+@@ -49,6 +96,45 @@ struct DialogEntry* dialog_table_alloc(s32 *dialogId) {
      return dialog;
  }
  
@@ -142,7 +135,7 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
  struct DialogEntry* dialog_table_get(s32 dialogId) {
      if (!IS_VALID_DIALOG(dialogId)) {
          return NULL;
-@@ -57,6 +150,92 @@ struct DialogEntry* dialog_table_get(s32 dialogId) {
+@@ -57,6 +143,109 @@ struct DialogEntry* dialog_table_get(s32 dialogId) {
      return gDialogTable->buffer[dialogId];
  }
  
@@ -161,7 +154,22 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +    sReplacedMode[dialogId] = -1;
 +}
 +
-+static void sm64iquedx_dialog_apply_replaced(u32 i, struct DialogEntry *dialog, bool on) {
++// Copies a 0xFF-terminated engine string into a buffer this file owns.
++static u8 *sm64iquedx_copy_engine_string(const u8 *src) {
++    size_t len = 0;
++    u8 *out;
++
++    if (src == NULL) { return NULL; }
++    while (src[len] != DIALOG_CHAR_TERMINATOR && len < 4096) { len++; }
++
++    out = (u8 *) malloc(len + 1);
++    if (out == NULL) { return NULL; }
++    memcpy(out, src, len + 1);
++    return out;
++}
++
++static void sm64iquedx_dialog_apply_replaced(u32 i, struct DialogEntry *dialog,
++                                             const struct DialogEntry *orig, bool on) {
 +    s8 const mode = on ? 1 : 0;
 +    u8 *fresh;
 +
@@ -176,11 +184,14 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +        return;
 +    }
 +
-+    // On: the mod's own UTF-8, which the CJK renderer draws as written.
-+    // Off: the same characters with everything the vanilla font cannot draw
-+    // turned into '?', so the dialog stays readable and keeps its line count
-+    // instead of drawing one garbage cell per byte.
-+    fresh = on ? sm64iquedx_text_from_utf8(dialog->text) : sm64iquedx_text_vanilla(dialog->text);
++    // On: the mod's own text, drawn by the CJK renderer.
++    // Off: the entry goes back to the string the game itself ships for that
++    // dialog -- the same string every vanilla entry gets. A mod's replacement
++    // is not restored to anything else, because there is nothing else: the text
++    // it displaced is `orig->str`, and that is what a build without this module
++    // would be drawing.
++    fresh = on ? sm64iquedx_text_from_utf8(dialog->text)
++               : sm64iquedx_copy_engine_string(orig->str);
 +    if (fresh == NULL) { return; }
 +
 +    if (dialog->str == sReplacedStr[i]) {
@@ -205,12 +216,11 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +
 +        if (dialog == NULL || orig == NULL) { continue; }
 +
-+        // A mod's text is not ours to overwrite. With the pack on it stays
-+        // exactly as written; with it off the same text is reduced to what the
-+        // vanilla font can draw, so turning the font off never leaves Chinese
-+        // bytes in a single-byte renderer.
++        // A mod's text is not ours to overwrite while the pack is on. With the
++        // pack off the entry goes back to the game's own string, exactly like
++        // every vanilla entry.
 +        if (dialog->replaced) {
-+            sm64iquedx_dialog_apply_replaced(i, dialog, on);
++            sm64iquedx_dialog_apply_replaced(i, dialog, orig, on);
 +            continue;
 +        }
 +
@@ -235,7 +245,7 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
  void dialog_table_reset(void) {
      DialogTable *table = gDialogTable;
  
-@@ -83,18 +262,18 @@ void dialog_table_reset(void) {
+@@ -83,18 +272,18 @@ void dialog_table_reset(void) {
  void dialog_table_shutdown(void) {
      DialogTable *table = gDialogTable;
  

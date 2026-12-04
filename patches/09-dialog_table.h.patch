@@ -13,15 +13,15 @@ diff --git a/src/pc/dialog_table.h b/src/pc/dialog_table.h
 +//
 +// What the pack changes is where `str` points: sm64iquedx_dialog_table_apply(true)
 +// points the untouched entries at the UTF-8 strings converted out of the 神游
-+// cartridge, apply_cn(false) points them back at the ROM's own text. Entries a
-+// mod replaced are left exactly as the mod left them.
++// cartridge, apply_cn(false) points them back at the ROM's own text -- replaced
++// entries included, which therefore read as the game's own text again.
  struct DialogEntry* dialog_table_get(s32 dialogId);
 +
 +// Install (or remove) the Chinese text. Idempotent; entries whose dialog id the
 +// cartridge does not cover keep their vanilla string. An entry with `replaced`
-+// set keeps the mod's text, but while the pack is off that text is reduced to
-+// what the vanilla font can draw (non-ASCII becomes '?'), so a Chinese mod
-+// dialog never reaches the single-byte renderer as raw bytes.
++// set keeps the mod's text while the pack is on, and goes back to the game's own
++// string for that dialog while it is off -- the same string a vanilla entry
++// gets, so a Chinese mod dialog never reaches the single-byte renderer.
 +//
 +// Called when a level is loaded and whenever a settings checkbox flips --
 +// see sm64iquedx_features_commit() in the module.
