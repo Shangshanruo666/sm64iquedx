@@ -16,6 +16,32 @@ static const struct Sm64IqueDxLangEntry sLang_Chinese[] = {
     { "TITLES_DESC", "启用来自神游的彩色中文标题（包括 124 字的字库和文本资源，如“暂停”“最高积分”等）" },
 };
 
+static const struct Sm64IqueDxLangEntry sLang_Czech[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "Nastavení sm64iquedx" },
+    { "FONT", "Čínské písmo (iQue)" },
+    { "FONT_DESC", "Zapne čínské písmo z ROM iQue, takže nativní texty SM64, jako dialogy a názvy úrovní, lze vykreslit čínsky. Písmo má jen 1072 znaků, proto v čínských rom hacích často chybí znaky." },
+    { "TEXT", "Čínský text (iQue)" },
+    { "TEXT_DESC", "Zapne čínský text z ROM iQue, například dialogy a texty nabídky pauzy. Vyžaduje čínské písmo." },
+    { "TEXTURES", "Čínské textury (iQue)" },
+    { "TEXTURES_DESC", "Zapne čínské textury z ROM iQue, například ikony ukazatele energie." },
+    { "TITLES", "Barevné čínské titulky (iQue)" },
+    { "TITLES_DESC", "Zapne barevné čínské titulky z ROM iQue. Mají vlastní sadu 124 znaků, například „Pauza“ a „Nejlepší skóre“." },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_Dutch[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "sm64iquedx-instellingen" },
+    { "FONT", "Chinees lettertype (iQue)" },
+    { "FONT_DESC", "Schakelt het Chinese lettertype uit de iQue-ROM in, zodat native SM64-teksten zoals dialogen en niveaunamen in het Chinees kunnen worden getekend. Het lettertype heeft maar 1072 glyphs, dus in Chinese romhacks ontbreken vaak tekens." },
+    { "TEXT", "Chinese tekst (iQue)" },
+    { "TEXT_DESC", "Schakelt de Chinese tekst uit de iQue-ROM in, zoals dialogen en teksten in het pauzemenu. Vereist het Chinese lettertype." },
+    { "TEXTURES", "Chinese texturen (iQue)" },
+    { "TEXTURES_DESC", "Schakelt de Chinese texturen uit de iQue-ROM in, zoals de pictogrammen van de energiemeter." },
+    { "TITLES", "Gekleurde Chinese titels (iQue)" },
+    { "TITLES_DESC", "Schakelt de gekleurde Chinese titels uit de iQue-ROM in. Ze hebben hun eigen set van 124 glyphs, zoals pauze en topscore." },
+};
+
 static const struct Sm64IqueDxLangEntry sLang_English[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "sm64iquedx Settings" },
@@ -29,9 +55,123 @@ static const struct Sm64IqueDxLangEntry sLang_English[] = {
     { "TITLES_DESC", "Enables the colourful Chinese titles from the iQue ROM, which ship with their own 124-glyph set, such as the pause and high score titles." },
 };
 
+static const struct Sm64IqueDxLangEntry sLang_French[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "Paramètres sm64iquedx" },
+    { "FONT", "Police chinoise (iQue)" },
+    { "FONT_DESC", "Active la police chinoise de la ROM iQue, pour que les textes natifs de SM64 (dialogues, noms de niveaux…) puissent s'afficher en chinois. La police iQue ne compte que 1072 glyphes, il manque donc souvent des caractères dans les romhacks chinois." },
+    { "TEXT", "Textes chinois (iQue)" },
+    { "TEXT_DESC", "Active les textes chinois de la ROM iQue (dialogues, menu pause…). Nécessite la police chinoise." },
+    { "TEXTURES", "Textures chinoises (iQue)" },
+    { "TEXTURES_DESC", "Active les textures chinoises de la ROM iQue, comme les icônes de la jauge d'énergie." },
+    { "TITLES", "Titres chinois colorés (iQue)" },
+    { "TITLES_DESC", "Active les titres chinois colorés de la ROM iQue. Ils embarquent leur propre jeu de 124 glyphes, comme les titres pause et meilleur score." },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_German[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "sm64iquedx-Einstellungen" },
+    { "FONT", "Chinesische Schrift (iQue)" },
+    { "FONT_DESC", "Aktiviert die chinesische Schrift aus der iQue-ROM, damit native SM64-Texte wie Dialoge und Kursnamen auf Chinesisch dargestellt werden können. Die Schrift enthält nur 1072 Glyphen, daher fehlen bei chinesischen Rom-Hacks oft Zeichen." },
+    { "TEXT", "Chinesischer Text (iQue)" },
+    { "TEXT_DESC", "Aktiviert den chinesischen Text aus der iQue-ROM, etwa Dialoge und Texte im Pausenmenü. Erfordert die chinesische Schrift." },
+    { "TEXTURES", "Chinesische Texturen (iQue)" },
+    { "TEXTURES_DESC", "Aktiviert die chinesischen Texturen aus der iQue-ROM, etwa die Symbole der Energieleiste." },
+    { "TITLES", "Farbige chinesische Titel (iQue)" },
+    { "TITLES_DESC", "Aktiviert die farbigen chinesischen Titel aus der iQue-ROM. Sie bringen einen eigenen Satz von 124 Glyphen mit, etwa für Pause und Highscore." },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_Italian[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "Impostazioni sm64iquedx" },
+    { "FONT", "Font cinese (iQue)" },
+    { "FONT_DESC", "Attiva il font cinese della ROM iQue, così i testi nativi di SM64 come dialoghi e nomi dei corsi possono essere disegnati in cinese. Il font ha solo 1072 glifi, quindi nelle rom hack cinesi mancano spesso caratteri." },
+    { "TEXT", "Testo cinese (iQue)" },
+    { "TEXT_DESC", "Attiva il testo cinese della ROM iQue, come i dialoghi e i testi del menu di pausa. Richiede il font cinese." },
+    { "TEXTURES", "Texture cinesi (iQue)" },
+    { "TEXTURES_DESC", "Attiva le texture cinesi della ROM iQue, come le icone del misuratore di energia." },
+    { "TITLES", "Titoli cinesi colorati (iQue)" },
+    { "TITLES_DESC", "Attiva i titoli cinesi colorati della ROM iQue. Includono un proprio set di 124 glifi, come quelli di pausa e record." },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_Japanese[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "sm64iquedx 設定" },
+    { "FONT", "中国語フォント（iQue）" },
+    { "FONT_DESC", "iQue ROM の中国語フォントを有効にし、セリフやコース名などの SM64 標準テキストを中国語で描画できるようにします。フォントは 1072 字のみのため、中国語の ROM ハックでは文字が欠けることがあります。" },
+    { "TEXT", "中国語テキスト（iQue）" },
+    { "TEXT_DESC", "iQue ROM の中国語テキスト（セリフやポーズメニューの文言など）を有効にします。中国語フォントが必要です。" },
+    { "TEXTURES", "中国語テクスチャ（iQue）" },
+    { "TEXTURES_DESC", "iQue ROM の中国語テクスチャ（パワーメーターのアイコンなど）を有効にします。" },
+    { "TITLES", "中国語カラータイトル（iQue）" },
+    { "TITLES_DESC", "iQue ROM の中国語カラータイトルを有効にします。専用の 124 字フォントを含み、「ポーズ」「ハイスコア」などが対象です。" },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_Polish[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "Ustawienia sm64iquedx" },
+    { "FONT", "Czcionka chińska (iQue)" },
+    { "FONT_DESC", "Włącza chińską czcionkę z ROM-u iQue, dzięki czemu natywne teksty SM64, takie jak dialogi i nazwy poziomów, mogą być rysowane po chińsku. Czcionka ma tylko 1072 glify, więc w chińskich romhackach często brakuje znaków." },
+    { "TEXT", "Tekst chiński (iQue)" },
+    { "TEXT_DESC", "Włącza chiński tekst z ROM-u iQue, na przykład dialogi i teksty menu pauzy. Wymaga chińskiej czcionki." },
+    { "TEXTURES", "Chińskie tekstury (iQue)" },
+    { "TEXTURES_DESC", "Włącza chińskie tekstury z ROM-u iQue, takie jak ikony paska energii." },
+    { "TITLES", "Kolorowe chińskie tytuły (iQue)" },
+    { "TITLES_DESC", "Włącza kolorowe chińskie tytuły z ROM-u iQue. Mają własny zestaw 124 glifów, na przykład „Pauza” i „Najlepszy wynik”." },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_Portuguese[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "Configurações do sm64iquedx" },
+    { "FONT", "Fonte chinesa (iQue)" },
+    { "FONT_DESC", "Ativa a fonte chinesa da ROM do iQue, para que textos nativos do SM64, como diálogos e nomes de fases, possam ser desenhados em chinês. A fonte tem apenas 1072 glifos, por isso rom hacks chineses costumam mostrar caracteres faltando." },
+    { "TEXT", "Texto chinês (iQue)" },
+    { "TEXT_DESC", "Ativa o texto chinês da ROM do iQue, como diálogos e textos do menu de pausa. Requer a fonte chinesa." },
+    { "TEXTURES", "Texturas chinesas (iQue)" },
+    { "TEXTURES_DESC", "Ativa as texturas chinesas da ROM do iQue, como os ícones do medidor de energia." },
+    { "TITLES", "Títulos chineses coloridos (iQue)" },
+    { "TITLES_DESC", "Ativa os títulos chineses coloridos da ROM do iQue. Eles trazem o próprio conjunto de 124 glifos, como os de pausa e recorde." },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_Russian[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "Настройки sm64iquedx" },
+    { "FONT", "Китайский шрифт (iQue)" },
+    { "FONT_DESC", "Включает китайский шрифт из ROM iQue, чтобы штатные тексты SM64 — диалоги, названия уровней и другие — отображались по-китайски. В шрифте всего 1072 глифа, поэтому в китайских ромхаках часто не хватает символов." },
+    { "TEXT", "Китайский текст (iQue)" },
+    { "TEXT_DESC", "Включает китайский текст из ROM iQue: диалоги, строки меню паузы и прочее. Требуется китайский шрифт." },
+    { "TEXTURES", "Китайские текстуры (iQue)" },
+    { "TEXTURES_DESC", "Включает китайские текстуры из ROM iQue, например значки шкалы энергии." },
+    { "TITLES", "Цветные китайские заголовки (iQue)" },
+    { "TITLES_DESC", "Включает цветные китайские заголовки из ROM iQue. Они идут с собственным набором из 124 глифов, например «Пауза» и «Лучший счёт»." },
+};
+
+static const struct Sm64IqueDxLangEntry sLang_Spanish[] = {
+    { "TITLE", "SM64IQUEDX" },
+    { "MENU_ENTRY", "Ajustes de sm64iquedx" },
+    { "FONT", "Fuente china (iQue)" },
+    { "FONT_DESC", "Activa la fuente china de la ROM de iQue para que los textos nativos de SM64, como los diálogos y los nombres de niveles, se puedan dibujar en chino. La fuente solo tiene 1072 glifos, así que en las romhacks chinas suelen faltar caracteres." },
+    { "TEXT", "Texto chino (iQue)" },
+    { "TEXT_DESC", "Activa el texto chino de la ROM de iQue, como los diálogos y los textos del menú de pausa. Requiere la fuente china." },
+    { "TEXTURES", "Texturas chinas (iQue)" },
+    { "TEXTURES_DESC", "Activa las texturas chinas de la ROM de iQue, como los iconos del medidor de energía." },
+    { "TITLES", "Títulos chinos en color (iQue)" },
+    { "TITLES_DESC", "Activa los títulos chinos en color de la ROM de iQue. Incluyen su propio conjunto de 124 glifos, como los de pausa y máxima puntuación." },
+};
+
 struct Sm64IqueDxLangTable { const char *name; const struct Sm64IqueDxLangEntry *entries; unsigned int count; };
 
 static const struct Sm64IqueDxLangTable sSm64IqueDxLangTables[] = {
     { "Chinese", sLang_Chinese, 10u },
+    { "Czech", sLang_Czech, 10u },
+    { "Dutch", sLang_Dutch, 10u },
     { "English", sLang_English, 10u },
+    { "French", sLang_French, 10u },
+    { "German", sLang_German, 10u },
+    { "Italian", sLang_Italian, 10u },
+    { "Japanese", sLang_Japanese, 10u },
+    { "Polish", sLang_Polish, 10u },
+    { "Portuguese", sLang_Portuguese, 10u },
+    { "Russian", sLang_Russian, 10u },
+    { "Spanish", sLang_Spanish, 10u },
 };

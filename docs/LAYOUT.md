@@ -88,7 +88,9 @@ python3 tools/make_lang_c.py lang sm64iquedx_lang_data.h
 ```
 
 段名固定为 `[SM64IQUEDX]`，没有该段的 ini 会被跳过；`English.ini` 必须存在，
-它是运行期的回退语言。
+它是运行期的回退语言。`lang/` 覆盖与 `djui_modern` 相同的 12 种语言：Chinese、
+Czech、Dutch、English、French、German、Italian、Japanese、Polish、Portuguese、
+Russian、Spanish。新增语言时补一份 ini 再重跑生成器即可。
 
 带上 `--djui-modern` 时，生成器会额外为 djui_modern 改过的目标产出
 `.djui_modern.patch` 变体。

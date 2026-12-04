@@ -22,8 +22,9 @@ tree, and touches upstream files only through small hook patches.
   `djui_modern`.
 - The upstream tree still builds on its own without the module: every call
   site in the original files carries a `weak` empty definition.
-- UI text is compiled into the module, one ini per language under `lang/`;
-  a missing key falls back to English at runtime.
+- UI text is compiled into the module, one ini per language under `lang/`,
+  covering the same 12 languages as `djui_modern`; a missing key falls back to
+  English at runtime.
 
 ## ROM
 

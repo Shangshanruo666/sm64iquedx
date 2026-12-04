@@ -100,9 +100,10 @@ python3 tools/make_lang_c.py lang sm64iquedx_lang_data.h
 ```
 
 The section name is fixed at `[SM64IQUEDX]`; ini files without it are skipped.
-`English.ini` is required, it is the runtime fallback.
-a stable marker. The installer uses that to decide whether a patch is already
-applied, which is more reliable than asking whether the patch can be reversed.
+`English.ini` is required, it is the runtime fallback. `lang/` covers the same
+12 languages as `djui_modern`: Chinese, Czech, Dutch, English, French, German,
+Italian, Japanese, Polish, Portuguese, Russian and Spanish. Adding a language
+means dropping in one more ini and rerunning the generator.
 
 ## Installer
 
