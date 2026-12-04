@@ -37,7 +37,8 @@ s32 sm64iquedx_ique_to_utf8_size(const u8 *src);
 // Converts printable ASCII to the engine's single-byte font index.
 u8 sm64iquedx_ascii_to_dialog_char(u8 ascii);
 
-// Converts UTF-8 to renderer text. The caller owns the returned buffer.
+// Converts UTF-8 to renderer text. The caller owns the returned buffer. While
+// the text feature is off this is the vanilla converter, unchanged.
 u8 *sm64iquedx_text_from_utf8(const char *src);
 
 // True when the string contains a non-ASCII byte.

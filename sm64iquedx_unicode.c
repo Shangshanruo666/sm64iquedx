@@ -510,13 +510,15 @@ s32 sm64iquedx_utf8_to_ascii(char *out, s32 cap, const char *src) {
     return n;
 }
 
-// Mod text is UTF-8; ASCII keeps the engine conversion path.
+// Mod text is UTF-8. While the text feature is off nothing here applies: the
+// string takes the path a build without the module takes, which is the vanilla
+// converter -- every byte the font map does not know becomes a space (0x9E).
 u8 *sm64iquedx_text_from_utf8(const char *src) {
     u8 *out;
 
     if (src == NULL) { return NULL; }
 
-    if (!sm64iquedx_utf8_has_multibyte(src)) {
+    if (!gSm64IqueDxTextActive || !sm64iquedx_utf8_has_multibyte(src)) {
         return convert_string_ascii_to_sm64(NULL, src, false);
     }
 

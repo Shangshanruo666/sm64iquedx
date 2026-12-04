@@ -135,7 +135,7 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
  struct DialogEntry* dialog_table_get(s32 dialogId) {
      if (!IS_VALID_DIALOG(dialogId)) {
          return NULL;
-@@ -57,6 +143,109 @@ struct DialogEntry* dialog_table_get(s32 dialogId) {
+@@ -57,6 +143,92 @@ struct DialogEntry* dialog_table_get(s32 dialogId) {
      return gDialogTable->buffer[dialogId];
  }
  
@@ -145,53 +145,32 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +// so a pointer that no longer matches is not ours any more.
 +static u8 *sReplacedStr[DIALOG_COUNT];
 +static s8 sReplacedMode[DIALOG_COUNT];
++static bool sReplacedModeInited;
 +
 +// Called by the Lua text layer right before it frees an entry's string. After
 +// that the string is not ours to free any more, whatever the pointer value says.
 +void sm64iquedx_dialog_forget(u32 dialogId) {
 +    if (dialogId >= DIALOG_COUNT) { return; }
 +    sReplacedStr[dialogId] = NULL;
-+    sReplacedMode[dialogId] = -1;
++
++    // The string the caller builds next is built for the switch position in
++    // effect now, so that is what the entry will be holding.
++    sReplacedMode[dialogId] = gSm64IqueDxTextActive ? 1 : 0;
 +}
 +
-+// Copies a 0xFF-terminated engine string into a buffer this file owns.
-+static u8 *sm64iquedx_copy_engine_string(const u8 *src) {
-+    size_t len = 0;
-+    u8 *out;
-+
-+    if (src == NULL) { return NULL; }
-+    while (src[len] != DIALOG_CHAR_TERMINATOR && len < 4096) { len++; }
-+
-+    out = (u8 *) malloc(len + 1);
-+    if (out == NULL) { return NULL; }
-+    memcpy(out, src, len + 1);
-+    return out;
-+}
-+
-+static void sm64iquedx_dialog_apply_replaced(u32 i, struct DialogEntry *dialog,
-+                                             const struct DialogEntry *orig, bool on) {
++static void sm64iquedx_dialog_apply_replaced(u32 i, struct DialogEntry *dialog, bool on) {
 +    s8 const mode = on ? 1 : 0;
 +    u8 *fresh;
 +
 +    if (dialog->text == NULL) { return; }
-+    if (sReplacedMode[i] == mode && dialog->str == sReplacedStr[i]) { return; }
 +
-+    // The entry still holds the conversion smlua made from the mod's text, and
-+    // that is exactly the string the CJK renderer wants. Converting again would
-+    // only produce a second copy of it.
-+    if (on && sReplacedStr[i] == NULL) {
-+        sReplacedMode[i] = 1;
-+        return;
-+    }
++    // Both sides go through the same conversion the mod's replace used, so the
++    // result is whatever a build without the module would have produced for the
++    // switch position in effect. The string the entry holds now was built for
++    // sReplacedMode[i]; nothing to do while that still matches.
++    if (sReplacedMode[i] == mode) { return; }
 +
-+    // On: the mod's own text, drawn by the CJK renderer.
-+    // Off: the entry goes back to the string the game itself ships for that
-+    // dialog -- the same string every vanilla entry gets. A mod's replacement
-+    // is not restored to anything else, because there is nothing else: the text
-+    // it displaced is `orig->str`, and that is what a build without this module
-+    // would be drawing.
-+    fresh = on ? sm64iquedx_text_from_utf8(dialog->text)
-+               : sm64iquedx_copy_engine_string(orig->str);
++    fresh = sm64iquedx_text_from_utf8(dialog->text);
 +    if (fresh == NULL) { return; }
 +
 +    if (dialog->str == sReplacedStr[i]) {
@@ -208,6 +187,11 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +
 +    if (gDialogTable == NULL) { return; }
 +
++    if (!sReplacedModeInited) {
++        memset(sReplacedMode, -1, sizeof(sReplacedMode));
++        sReplacedModeInited = true;
++    }
++
 +    for (i = 0; i < DIALOG_COUNT && i < gDialogTable->count; i++) {
 +        struct DialogEntry *dialog = gDialogTable->buffer[i];
 +        const struct DialogEntry *orig = smlua_text_utils_dialog_get_unmodified(i);
@@ -216,11 +200,10 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
 +
 +        if (dialog == NULL || orig == NULL) { continue; }
 +
-+        // A mod's text is not ours to overwrite while the pack is on. With the
-+        // pack off the entry goes back to the game's own string, exactly like
-+        // every vanilla entry.
++        // A mod's text is left alone while the pack is on. With the pack off
++        // the text is converted the way vanilla converts it.
 +        if (dialog->replaced) {
-+            sm64iquedx_dialog_apply_replaced(i, dialog, orig, on);
++            sm64iquedx_dialog_apply_replaced(i, dialog, on);
 +            continue;
 +        }
 +
@@ -245,7 +228,7 @@ diff --git a/src/pc/dialog_table.c b/src/pc/dialog_table.c
  void dialog_table_reset(void) {
      DialogTable *table = gDialogTable;
  
-@@ -83,18 +272,18 @@ void dialog_table_reset(void) {
+@@ -83,18 +255,18 @@ void dialog_table_reset(void) {
  void dialog_table_shutdown(void) {
      DialogTable *table = gDialogTable;
  

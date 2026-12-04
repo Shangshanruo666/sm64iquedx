@@ -86,12 +86,6 @@ static void sm64iquedx_setup_glyph_tile(void) {
 void sm64iquedx_font_render_char(u16 code) {
     u8 *glyph;
 
-    // The glyph atlas only belongs to the game while the font is on. With the
-    // feature off every string is vanilla again, so a CJK cell here would be a
-    // glyph the player never asked for -- and one the vanilla font has no room
-    // for. Draw nothing instead of overflowing the line.
-    if (!gSm64IqueDxFontActive) { return; }
-
     // The 0x00xx range is bit-identical to the vanilla single-byte font, so
     // draw it with the engine's own renderer. Our baked CJK table has no
     // coverage for digits, letters, arrows, button icons or quotes, and asking
