@@ -28,10 +28,12 @@ src/pc/sm64iquedx/
 | `sm64iquedx_text.c` | 课程名装饰剥离 |
 | `sm64iquedx_djui.c` | "其他"面板里的设置入口按钮 |
 | `sm64iquedx_settings.c` | 双栏设置界面（左列开关、右侧说明） |
-| `sm64iquedx_lang.c` | 模块语言键查询 |
+| `sm64iquedx_lang.c` | 模块语言表查询 |
+| `sm64iquedx_lang_data.h` | 语言表，由 `tools/make_lang_c.py` 从 `lang/*.ini` 生成 |
 | `sm64iquedx_intro_data.c` | 标题画面显示列表 |
-| `data/` | 编码映射、字库约束和界面数据 |
-| `text/` | 固定标签与对话索引 |
+| `data/` | 编码映射、字库约束、固定标签与对话索引 |
+| `lang/` | 界面文本，每个语言一个 ini |
+| `tools/` | 补丁生成、语言表生成和补丁校验脚本 |
 
 ## 上游补丁
 
@@ -62,7 +64,7 @@ patches/markers.txt
 补丁由干净的上游基线与打完补丁的结果树对比生成：
 
 ```sh
-python3 scripts/make_patches.py \
+python3 tools/make_patches.py \
   --upstream /path/to/sm64coopdx-Chinese-Unmodified \
   --upstream-android /path/to/sm64coopdx-Chinese-Android-Unmodified \
   --current /path/to/installed-tree \
@@ -76,6 +78,17 @@ Android 基线上再 diff，因此两个平台的改动内容必然一致，只�
 每个补丁生成后都自检：把它重新落到原版上，结果必须逐字节等于结果树，否则
 生成中止。`markers.txt` 里的已应用标记由生成器从补丁新增行里自动挑选，
 取一条原版中不存在的行。
+
+### 生成语言表
+
+改完 `lang/*.ini` 后重新生成表头，结果会提交进仓库：
+
+```sh
+python3 tools/make_lang_c.py lang sm64iquedx_lang_data.h
+```
+
+段名固定为 `[SM64IQUEDX]`，没有该段的 ini 会被跳过；`English.ini` 必须存在，
+它是运行期的回退语言。
 
 带上 `--djui-modern` 时，生成器会额外为 djui_modern 改过的目标产出
 `.djui_modern.patch` 变体。
@@ -100,9 +113,9 @@ Android 基线上再 diff，因此两个平台的改动内容必然一致，只�
 补丁（`Makefile` / `Android.mk` 的 `SRC_DIRS` 行两边都要改）。
 
 模块随整个仓库挂载（或手动放置）到目标源码树，补丁由 `install.sh` 从模块目录
-读取并应用。安装结束后 `scripts/add_iquedx_lang.sh` 会把模块的语言键写进目标树的
-`lang/Chinese.ini` 和 `lang/English.ini`；其余语言由 `djui_language_get()`
-回退到 English.ini，不需要改动。
+读取并应用。界面文本不需要安装步骤：`lang/*.ini` 由 `tools/make_lang_c.py`
+编译成 `sm64iquedx_lang_data.h`，随模块一起构建；缺键的语言在运行期回退到
+English。
 
 ## 上游版本
 
@@ -138,7 +151,7 @@ sh src/pc/sm64iquedx/install.sh --no-submodule
 
 # 在这里改 src/... 与 text/... 的 hook
 
-python <本仓库>/scripts/make_patches.py   --upstream <干净的上游基线>   --upstream-android <干净的 Android 上游基线>   --current .   --out <本仓库>/patches
+python <本仓库>/tools/make_patches.py   --upstream <干净的上游基线>   --upstream-android <干净的 Android 上游基线>   --current .   --out <本仓库>/patches
 ```
 
 `Android.mk` 只存在于 Android 分支，而补丁要同时覆盖两个平台，所以工作区里

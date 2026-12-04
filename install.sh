@@ -247,7 +247,7 @@ apply_one() {
 }
 
 # ── "这个补丁是否已经应用过"的确定性判据 ──────────────────────────────────
-# patches/markers.txt 由 scripts/make_patches.py 生成：
+# patches/markers.txt 由 tools/make_patches.py 生成：
 # 每个补丁对应一条已应用状态标记及其适用平台。
 # 比"反向能否应用"可靠得多：`patch` 在已打过的文件上偶尔仍能匹配成功，
 # 会造成重复应用。
@@ -350,17 +350,6 @@ if [ "$DRY_RUN" = "1" ]; then
     say ""
     ok "检查完毕（--dry-run，未写入任何文件）"
     exit 0
-fi
-
-# 语言键注入脚本有两个可能的来源：管道方式运行时脚本在临时目录里，
-# 找不到仓库根；此时用刚挂载好的模块目录里的那份。
-if [ "$REVERT" = "0" ]; then
-    LANG_SH=""
-    for cand in "$SCRIPT_DIR/scripts/add_iquedx_lang.sh" \
-                "$MODULE_DIR/scripts/add_iquedx_lang.sh"; do
-        [ -f "$cand" ] && { LANG_SH="$cand"; break; }
-    done
-    [ -n "$LANG_SH" ] && sh "$LANG_SH" "$ROOT"
 fi
 
 # ── 配置文件位置提示 ────────────────────────────────────────────────────────

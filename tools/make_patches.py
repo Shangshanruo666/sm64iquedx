@@ -5,7 +5,7 @@
 
 用法（在已装好模块的源码树根目录下执行）:
 
-    python scripts/make_patches.py \\
+    python tools/make_patches.py \\
         --upstream "D:/path/to/upstream-desktop" \\
         --upstream-android "D:/path/to/upstream-android" \\
         --current .
@@ -557,7 +557,7 @@ def main():
                         made += 1
 
     with open(os.path.join(outdir, "markers.txt"), "w", encoding="utf-8", newline="\n") as f:
-        f.write("# 自动生成，请勿手工编辑（由 scripts/make_patches.py 产出）。\n")
+        f.write("# 自动生成，请勿手工编辑（由 tools/make_patches.py 产出）。\n")
         f.write("# 格式: <补丁文件>|<目标文件>|<已应用标记>|<适用平台 desktop|android|any>|<模式 normal|djui_modern>\n")
         f.write("# 「标记」出现于目标文件 ⇒ 该补丁已经应用过；安装脚本据此保证幂等。\n")
         f.write("# 模式 djui_modern 的补丁只用于装过 djui_modern 的目标树，替代同名的普通补丁。\n")

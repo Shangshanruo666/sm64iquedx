@@ -64,16 +64,19 @@ static void sm64iquedx_settings_detail_hide(void) {
 }
 
 static void sm64iquedx_settings_hover(struct DjuiBase *base) {
-    static char key[32];
+    char key[32];
+    char title[64];
+    char detail[512];
     enum Sm64IqueDxFeature const feature = (enum Sm64IqueDxFeature)base->tag;
 
     if (sDetailText == NULL || (unsigned int)feature >= SM64IQUEDX_FEATURE_COUNT) { return; }
 
-    if (sDetailTitle != NULL) {
-        djui_text_set_text(sDetailTitle, sm64iquedx_lang_get(kLangKeys[feature]));
-    }
+    sm64iquedx_lang_copy(title, sizeof(title), kLangKeys[feature]);
     snprintf(key, sizeof(key), "%s_DESC", kLangKeys[feature]);
-    djui_text_set_text(sDetailText, sm64iquedx_lang_get(key));
+    sm64iquedx_lang_copy(detail, sizeof(detail), key);
+
+    if (sDetailTitle != NULL) { djui_text_set_text(sDetailTitle, title); }
+    djui_text_set_text(sDetailText, detail);
 }
 
 static void sm64iquedx_settings_hover_end(UNUSED struct DjuiBase *base) {
@@ -116,17 +119,22 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
     struct DjuiThreePanel *panel;
     struct DjuiBase *body;
     struct DjuiPanel *active;
+    char title[64];
+    char label[64];
     int i;
 
     sm64iquedx_settings_detail_create();
 
     // 右侧有了说明面板，主面板靠左。
-    panel = djui_panel_menu_create((char *)sm64iquedx_lang_get("TITLE"), true);
+    sm64iquedx_lang_copy(title, sizeof(title), "TITLE");
+    panel = djui_panel_menu_create(title, true);
     body = djui_three_panel_get_body(panel);
 
     for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
-        struct DjuiCheckbox *row = djui_checkbox_create(body,
-            sm64iquedx_lang_get(kLangKeys[i]),
+        struct DjuiCheckbox *row;
+        sm64iquedx_lang_copy(label, sizeof(label), kLangKeys[i]);
+        row = djui_checkbox_create(body,
+            label,
             sm64iquedx_feature_flag((enum Sm64IqueDxFeature)i),
             sm64iquedx_settings_row_changed);
         sRows[i] = row;

@@ -17,7 +17,7 @@
 #include "data/glyphs.h"
 
 // Fixed UI labels, stored in iQue encoding and converted on first use.
-#include "text/labels.inc.c"
+#include "data/labels.inc.c"
 
 #define SM64IQUEDX_GLYPH_PITCH 16      // 16 pixels = 2 bytes per row (1bpp)
 #define SM64IQUEDX_GLYPH_STRIDE 2

@@ -22,9 +22,8 @@ tree, and touches upstream files only through small hook patches.
   `djui_modern`.
 - The upstream tree still builds on its own without the module: every call
   site in the original files carries a `weak` empty definition.
-- Uses the existing language system: the installer writes the module's keys
-  into `lang/Chinese.ini` and `lang/English.ini`, and every other language
-  falls back to English.
+- UI text is compiled into the module, one ini per language under `lang/`;
+  a missing key falls back to English at runtime.
 
 ## ROM
 
@@ -82,9 +81,11 @@ curl -LSs https://raw.githubusercontent.com/Shangshanruo666/sm64iquedx/main/inst
 
 ## Layout
 
-Module source files are at the repository root. `data/` and `text/` contain
-generated data and fixed labels. Upstream hooks are stored as
-`patches/NN-file.patch`; idempotence is tracked in `patches/markers.txt`.
+Module source files are at the repository root. `data/` holds glyph encoding,
+texture constraints and fixed labels, `lang/` holds one ini per language.
+Upstream hooks are stored as `patches/NN-file.patch`; idempotence is tracked in
+`patches/markers.txt`. `tools/` builds the patches and the compiled language
+table.
 
 See [patches/README.md](patches/README.md) and
 [docs/LAYOUT.en.md](docs/LAYOUT.en.md) for details.

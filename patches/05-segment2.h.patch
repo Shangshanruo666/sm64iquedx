@@ -57,7 +57,7 @@ diff --git a/src/game/segment2.h b/src/game/segment2.h
 +//
 +// Unlike courses.h and dialogs.h these are plain ROM strings that
 +// INGAME_TEXT_COPY() copies onto the stack, and the iQue release left them
-+// untranslated. The translations live in the module's text/labels.inc.c.
++// untranslated. The translations live in the module's data/labels.inc.c.
 +//
 +// The lookup is by enum because the call sites are macros:
 +// INGAME_TEXT_COPY(textStar, TEXT_STAR) has no room for a runtime branch, so

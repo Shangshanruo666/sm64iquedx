@@ -18,8 +18,7 @@
   ROM 存在但只开文本没开字库时，配置还原为全开。
 - 支持桌面端及 Android 构建，可叠加 `djui_modern`。
 - 模块缺席时上游源码树仍可独立编译：原版文件里的调用点带 `weak` 空实现。
-- 模块语言键由安装器写入上游的 `lang/Chinese.ini` 与 `lang/English.ini`，
-  其余语言回退到英文。
+- 界面文本编译在模块内，`lang/` 每个语言一个 ini；缺键在运行期回退到英文。
 
 ## 使用
 
@@ -79,7 +78,8 @@ sm64iquedx_config.c          配置读写与启动校验
 sm64iquedx_config.h          配置接口
 sm64iquedx_djui.c            设置入口
 sm64iquedx_settings.c        二级菜单
-sm64iquedx_lang.c            语言键查询
+sm64iquedx_lang.c            语言表查询
+sm64iquedx_lang_data.h       语言表，由 tools/make_lang_c.py 生成
 sm64iquedx_font.c            字形绘制
 sm64iquedx_rom.c             ROM 资源解析
 sm64iquedx_rom_finder.cpp    ROM 查找
@@ -87,12 +87,12 @@ sm64iquedx_textures.c        神游贴图覆盖
 sm64iquedx_unicode.c         文本编码转换
 sm64iquedx_text.c            课程名装饰剥离
 sm64iquedx_intro_data.c      标题画面几何
-data/                        字体编码和贴图约束数据
-text/                        固定标签与对话索引
+data/                        字体编码、贴图约束、固定标签与对话索引
+lang/                        界面文本，每个语言一个 ini
 patches/NN-文件.patch        上游 hook 补丁
 patches/markers.txt          补丁幂等校验
 platform/                    发布包脚本
-scripts/                     补丁生成与安装辅助脚本
+tools/                       补丁生成、语言表生成与校验脚本
 ```
 
 补丁列表见 [patches/README.md](patches/README.md)，开发约定见

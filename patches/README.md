@@ -111,4 +111,4 @@ bool sm64iquedx_is_cn_string(const u8 *str) {
 生成中止。
 
 完整流程见 [docs/LAYOUT.md](../docs/LAYOUT.md)。生成后运行
-`python3 scripts/check_patch_integrity.py` 校验 hunk 计数与 markers 一致性。
+`python3 tools/check_patch_integrity.py` 校验 hunk 计数与 markers 一致性。
