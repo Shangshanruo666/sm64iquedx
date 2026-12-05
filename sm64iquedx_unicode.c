@@ -24,12 +24,12 @@ void sm64iquedx_register_utf8_string(const u8 *str);
 static s32 sm64iquedx_vanilla_glyph_for(u32 cp);
 static bool sm64iquedx_apply_alias(u32 cp, Sm64IqueDxChar *ch);
 
-// Continuation byte of a UTF-8 sequence. 0x9E (space) and 0x9F (dash) match the
-// bit pattern but are iQue tokens, never part of a sequence; excluding them
-// keeps a legacy glyph such as the star count placeholder (0xE0) from
-// swallowing the token that follows it.
+// Continuation byte of a UTF-8 sequence. 0x9E and 0x9F are also iQue tokens, but
+// they occur inside real CJK text (城 is E5 9F 8E, 星 is E6 98 9F), so they have
+// to count as continuation bytes; a bare token is never reached mid-sequence
+// because the lead byte before it always claims the sequence first.
 static bool sm64iquedx_is_utf8_tail(u8 b) {
-    return (b & 0xC0) == 0x80 && b != SM64IQUEDX_CHAR_SPACE_E && b != 0x9F;
+    return (b & 0xC0) == 0x80;
 }
 
 // Single bytes the iQue dialogue font defines above 0x80. They are glyph codes,
@@ -379,6 +379,10 @@ s32 sm64iquedx_ique_to_utf8(const u8 *src, u8 *dst, s32 cap) {
             } else if (second == 0x9E) {
                 buf[0] = ' ';
                 n = 1;
+            } else if (second >= SM64IQUEDX_GLYPH_ESCAPE_FIRST) {
+                // FF E0 is the cartridge's star count placeholder; it becomes
+                // the U+E0xx escape so the renderer sees DIALOG_CHAR_STAR_COUNT.
+                n = sm64iquedx_utf8_encode(SM64IQUEDX_GLYPH_ESCAPE_BASE + second, buf);
             } else {
                 // Skip unknown escapes.
                 n = 0;
@@ -421,12 +425,20 @@ s32 sm64iquedx_ique_to_utf8_size(const u8 *src) {
             size += 1;
             src += 1;
         } else if (lead == 0xFF) {
-            // Two-byte control.
-            size += 1;
+            u8 second = src[1];
+
+            // Newline and space stay one byte; anything else from 0x50 up is a
+            // glyph escape and expands to the 3-byte U+E0xx form.
+            if (second == 0xFE || second == 0x9E) {
+                size += 1;
+            } else if (second >= SM64IQUEDX_GLYPH_ESCAPE_FIRST) {
+                size += 3;
+            }
             src += 2;
         } else if (lead == 0x00) {
-            // Three bytes cover both ASCII and icon escapes.
-            size += 3;
+            // ASCII forms can be up to SM64_TO_ASCII_MAX_CHAR_SIZE bytes; icon
+            // escapes are three. Size for the larger of the two.
+            size += 4;
             src += 2;
         } else if (lead >= 0x01 && lead <= 0x05) {
             size += 3; // CJK is 3 bytes in UTF-8
