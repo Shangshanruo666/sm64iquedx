@@ -24,6 +24,14 @@ void sm64iquedx_register_utf8_string(const u8 *str);
 static s32 sm64iquedx_vanilla_glyph_for(u32 cp);
 static bool sm64iquedx_apply_alias(u32 cp, Sm64IqueDxChar *ch);
 
+// Continuation byte of a UTF-8 sequence. 0x9E (space) and 0x9F (dash) match the
+// bit pattern but are iQue tokens, never part of a sequence; excluding them
+// keeps a legacy glyph such as the star count placeholder (0xE0) from
+// swallowing the token that follows it.
+static bool sm64iquedx_is_utf8_tail(u8 b) {
+    return (b & 0xC0) == 0x80 && b != SM64IQUEDX_CHAR_SPACE_E && b != 0x9F;
+}
+
 // Single bytes the iQue dialogue font defines above 0x80. They are glyph codes,
 // not UTF-8 lead bytes, so both the character walker and the UTF-8 validator
 // have to recognise them.
@@ -98,17 +106,10 @@ Sm64IqueDxChar sm64iquedx_read_char(const u8 *str, s32 index) {
         return ch;
     }
 
-    // Legacy LUT glyphs are not UTF-8 lead bytes. Every single byte the iQue
-    // dialogue font defines above 0x80 has to be recognised here, or it gets
-    // read as a truncated UTF-8 sequence and turns into '?' -- which is how the
-    // star count in the locked-door dialogue used to vanish (0xE0 is the
-    // placeholder that render_star_count_dialog_text() replaces with the
-    // number).
-    if (sm64iquedx_is_vanilla_byte(b)) {
-        ch.kind = SM64IQUEDX_CHAR_LEGACY;
-        ch.code = b;
-        return ch;
-    }
+    // Legacy LUT glyphs are single bytes above 0x80, but so are the lead bytes
+    // of UTF-8 CJK (0xE4, 0xE5, 0xE6 ...). The two can only be told apart by
+    // trying to decode: a real glyph byte is never followed by continuation
+    // bytes, so the sequence fails and falls back to the legacy glyph below.
 
     {
         u32 cp = 0;
@@ -122,15 +123,27 @@ Sm64IqueDxChar sm64iquedx_read_char(const u8 *str, s32 index) {
         } else if ((b & 0xF8) == 0xF0) {
             need = 3; cp = b & 0x07;
         } else {
-            // Invalid lead consumes one byte.
-            ch.kind = SM64IQUEDX_CHAR_MISSING;
+            // Not a UTF-8 lead byte: either a legacy glyph or garbage.
+            if (sm64iquedx_is_vanilla_byte(b)) {
+                ch.kind = SM64IQUEDX_CHAR_LEGACY;
+                ch.code = b;
+            } else {
+                ch.kind = SM64IQUEDX_CHAR_MISSING;
+            }
             return ch;
         }
 
         for (i = 1; i <= need; i++) {
             u8 c = str[index + i];
-            if ((c & 0xC0) != 0x80) {
-                ch.kind = SM64IQUEDX_CHAR_MISSING;
+            if (!sm64iquedx_is_utf8_tail(c)) {
+                // Truncated sequence. The lead byte was a legacy glyph after all,
+                // which is how the star count placeholder (0xE0) gets through.
+                if (sm64iquedx_is_vanilla_byte(b)) {
+                    ch.kind = SM64IQUEDX_CHAR_LEGACY;
+                    ch.code = b;
+                } else {
+                    ch.kind = SM64IQUEDX_CHAR_MISSING;
+                }
                 return ch;
             }
             cp = (cp << 6) | (c & 0x3F);
@@ -606,23 +619,43 @@ bool sm64iquedx_text_is_utf8(const u8 *str) {
     if (str == NULL) { return false; }
     while (str[i] != SM64IQUEDX_CHAR_TERM_E) {
         u8 b = str[i];
+        s32 need = 0;
+        s32 k;
+
         if (b == SM64IQUEDX_CHAR_NEWLINE_E || b == SM64IQUEDX_CHAR_SPACE_E || b < 0x80) {
             i++;
-        } else if (sm64iquedx_is_vanilla_byte(b)) {
-            i++;
-        } else if ((b & 0xE0) == 0xC0) {
-            if ((str[i + 1] & 0xC0) != 0x80) { return false; }
-            i += 2;
-        } else if ((b & 0xF0) == 0xE0) {
-            if ((str[i + 1] & 0xC0) != 0x80 || (str[i + 2] & 0xC0) != 0x80) { return false; }
-            i += 3;
-        } else if ((b & 0xF8) == 0xF0) {
-            if ((str[i + 1] & 0xC0) != 0x80 || (str[i + 2] & 0xC0) != 0x80 ||
-                (str[i + 3] & 0xC0) != 0x80) { return false; }
-            i += 4;
-        } else {
-            return false;
+            continue;
         }
+
+        if ((b & 0xE0) == 0xC0) {
+            need = 1;
+        } else if ((b & 0xF0) == 0xE0) {
+            need = 2;
+        } else if ((b & 0xF8) == 0xF0) {
+            need = 3;
+        }
+
+        // A well-formed sequence wins over a legacy glyph, because CJK lead
+        // bytes are also legacy glyph bytes (0xE4..0xE6 and 0xF2..0xF6).
+        if (need > 0) {
+            bool whole = true;
+            for (k = 1; k <= need; k++) {
+                if (!sm64iquedx_is_utf8_tail(str[i + k])) {
+                    whole = false;
+                    break;
+                }
+            }
+            if (whole) {
+                i += need + 1;
+                continue;
+            }
+        }
+
+        if (sm64iquedx_is_vanilla_byte(b)) {
+            i++;
+            continue;
+        }
+        return false;
     }
     return true;
 }
