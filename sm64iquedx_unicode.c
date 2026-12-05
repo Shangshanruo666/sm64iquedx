@@ -468,6 +468,47 @@ bool sm64iquedx_utf8_has_multibyte(const char *src) {
     return false;
 }
 
+// Vanilla tokens that survive into a string the UTF-8 path handles.
+//
+// The fast path below hands an all-ASCII string to convert_string_ascii_to_sm64(),
+// which expands `[%]` and friends itself. A string with Chinese skips that call
+// and is copied byte for byte, so a bracketed token would reach the renderer as
+// '[' plus a bare glyph byte and be drawn as junk. The tokens are therefore
+// rewritten here as private escapes, which sm64iquedx_read_char() turns back into
+// the same vanilla codes -- the length is unchanged, three bytes either way.
+typedef struct {
+    const char *token;
+    u16 code;
+} Sm64IqueDxVanillaToken;
+
+static const Sm64IqueDxVanillaToken sSm64IqueDxVanillaTokens[] = {
+    { "[%]", 0xE0 }, // stars remaining
+    { "[A]", 0x54 },
+    { "[B]", 0x55 },
+    { "[C]", 0x56 },
+    { "[Z]", 0x57 },
+    { "[R]", 0x58 },
+};
+
+// Returns the vanilla code for a token at `src`, or -1. `len` receives the
+// token's byte length.
+static s32 sm64iquedx_vanilla_token_code(const char *src, s32 *len) {
+    u32 i;
+    size_t n;
+
+    for (i = 0; i < sizeof(sSm64IqueDxVanillaTokens) / sizeof(sSm64IqueDxVanillaTokens[0]); i++) {
+        n = strlen(sSm64IqueDxVanillaTokens[i].token);
+
+        if (strncmp(src, sSm64IqueDxVanillaTokens[i].token, n) == 0) {
+            *len = (s32) n;
+            return (s32) sSm64IqueDxVanillaTokens[i].code;
+        }
+    }
+
+    *len = 0;
+    return -1;
+}
+
 // Converts UTF-8 into renderer text using 0xFE newlines and a 0xFF terminator.
 s32 sm64iquedx_utf8_to_engine(u8 *dst, s32 cap, const char *src) {
     s32 n = 0;
@@ -495,13 +536,27 @@ s32 sm64iquedx_utf8_to_engine(u8 *dst, s32 cap, const char *src) {
 
     for (i = 0; src[i] != '\0'; i++) {
         u8 const c = (u8) src[i];
+        s32 tokenLen = 0;
+        s32 tokenCode;
 
         if (c == '\r') { continue; }
 
-        if (n + 1 >= cap) {
+        // `[%]` and friends become equal-length private escapes before the
+        // bytes are copied, so the output never grows past the input.
+        tokenCode = (c == '[') ? sm64iquedx_vanilla_token_code(src + i, &tokenLen) : -1;
+
+        if (n + (tokenCode >= 0 ? tokenLen : 1) >= cap) {
             dst[0] = SM64IQUEDX_CHAR_TERM_E;
             return -1;
         }
+
+        if (tokenCode >= 0) {
+            sm64iquedx_utf8_encode(SM64IQUEDX_GLYPH_ESCAPE_BASE + (u32) tokenCode, dst + n);
+            n += tokenLen;
+            i += tokenLen - 1;
+            continue;
+        }
+
         dst[n++] = (c == '\n') ? SM64IQUEDX_CHAR_NEWLINE_E : c;
     }
 
