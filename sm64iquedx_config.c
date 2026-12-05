@@ -15,11 +15,12 @@
 #define SM64IQUEDX_CFG_FILE "sm64iquedx.cfg"
 #define SM64IQUEDX_CFG_TEXT_MAX 4096
 
-// 四组资源的取值，顺序与 enum Sm64IqueDxFeature 一致。
-static bool sFlags[SM64IQUEDX_FEATURE_COUNT] = { true, true, true, true };
+// 各项开关的取值，顺序与 enum Sm64IqueDxFeature 一致。
+// 两套字库互斥，神游字库默认打开，DJUI 字库默认关闭。
+static bool sFlags[SM64IQUEDX_FEATURE_COUNT] = { true, false, true, true, true };
 
 static const char *const kKeys[SM64IQUEDX_FEATURE_COUNT] = {
-    "font", "text", "textures", "titles",
+    "font", "djui_font", "text", "textures", "titles",
 };
 
 static const char kDefaultText[] =
@@ -28,13 +29,15 @@ static const char kDefaultText[] =
 "# 位置：桌面版与可执行文件同级，Android 与 sm64config.txt 同级。\n"
 "# 删除本文件后，下次启动会重新生成；取值只接受 true 与 false。\n"
 "#\n"
-"# 四组资源都来自神游 ROM（识别后复制为用户目录下的 baserom.cn.z64）。\n"
-"# 找不到 ROM 时全部关闭；中文文本需要中文字库才能显示。\n"
+"# 神游那几项来自神游 ROM（识别后复制为用户目录下的 baserom.cn.z64），\n"
+"# 找不到 ROM 时自动关闭；DJUI 字库用上游打包的中文图集，不需要 ROM。\n"
+"# 两套中文字库只能开一个；中文文本需要有一套中文字库才能显示。\n"
 "\n"
-"font     = true   # 中文字库（神游）\n"
-"text     = true   # 中文文本（神游）\n"
-"textures = true   # 中文纹理（神游）\n"
-"titles   = true   # 彩色中文标题（神游）\n";
+"font      = true   # 中文字库（神游）\n"
+"djui_font = false  # 中文字库（DJUI）\n"
+"text      = true   # 中文文本（神游）\n"
+"textures  = true   # 中文纹理（神游）\n"
+"titles    = true   # 彩色中文标题（神游）\n";
 
 static const char *sm64iquedx_config_path(void) {
     static char sPath[512];
@@ -237,24 +240,31 @@ bool sm64iquedx_config_sanitize(bool romPresent) {
     int i;
 
     if (!romPresent) {
-        // 没有 ROM 时这些资源一个也用不了。
+        // 没有 ROM 时神游那几项一个也用不了，DJUI 字库不受影响。
         for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
+            if (i == SM64IQUEDX_FEATURE_DJUI_FONT) { continue; }
             if (sFlags[i]) {
                 sFlags[i] = false;
                 changed = true;
             }
         }
-        return changed;
-    }
-
-    if (sFlags[SM64IQUEDX_FEATURE_TEXT] && !sFlags[SM64IQUEDX_FEATURE_FONT]) {
-        // 中文文本离开字库无法渲染，按全开处理。
+    } else if (sFlags[SM64IQUEDX_FEATURE_TEXT]
+               && !sFlags[SM64IQUEDX_FEATURE_FONT]
+               && !sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]) {
+        // 中文文本离开字库无法渲染，按神游那几项全开处理。
         for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
+            if (i == SM64IQUEDX_FEATURE_DJUI_FONT) { continue; }
             if (!sFlags[i]) {
                 sFlags[i] = true;
                 changed = true;
             }
         }
+    }
+
+    if (sFlags[SM64IQUEDX_FEATURE_FONT] && sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]) {
+        // 两套字库互斥，同时打开时保留神游字库。
+        sFlags[SM64IQUEDX_FEATURE_DJUI_FONT] = false;
+        changed = true;
     }
     return changed;
 }

@@ -1,4 +1,4 @@
-// 设置面板：左边四个开关，右边是悬停项的说明。
+// 设置面板：左边是开关，右边是悬停项的说明。
 
 #include <stddef.h>
 #include <stdio.h>
@@ -18,7 +18,7 @@
 #define SM64IQUEDX_PANEL_WIDTH (410.0f + 32.0f)
 
 static const char *const kLangKeys[SM64IQUEDX_FEATURE_COUNT] = {
-    "FONT", "TEXT", "TEXTURES", "TITLES",
+    "FONT", "DJUI_FONT", "TEXT", "TEXTURES", "TITLES",
 };
 
 static struct DjuiCheckbox *sRows[SM64IQUEDX_FEATURE_COUNT];
@@ -100,7 +100,7 @@ static void sm64iquedx_settings_row_changed(struct DjuiBase *caller) {
     if (caller == NULL) { return; }
     if ((unsigned int)caller->tag >= SM64IQUEDX_FEATURE_COUNT) { return; }
 
-    sm64iquedx_features_commit();
+    sm64iquedx_features_commit((enum Sm64IqueDxFeature)caller->tag);
     sm64iquedx_settings_refresh();
 }
 

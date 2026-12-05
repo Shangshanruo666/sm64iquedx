@@ -3,7 +3,10 @@
 #include <string.h>
 
 #include "types.h"
+#include "game/segment2.h"
+#include "sm64iquedx.h"
 #include "sm64iquedx_unicode.h"
+#include "sm64iquedx_unifont.h"
 #include "data/unicode_map.h"
 #include "data/unicode_alias.h"
 
@@ -147,6 +150,11 @@ u16 sm64iquedx_unicode_to_code(u32 cp) {
     s32 lo = 0;
     s32 hi = SM64IQUEDX_UNICODE_TO_CODE_COUNT - 1;
 
+    // The two atlases use separate code ranges, so the active font decides
+    // where a code point lands. The Unifont atlas covers most of what the
+    // cartridge does not.
+    if (gSm64IqueDxDjuiFontActive) { return sm64iquedx_unifont_code_for_cp(cp); }
+
     while (lo <= hi) {
         s32 mid = (lo + hi) / 2;
         u32 midCp = sSm64IqueDxUnicodeToCode[mid].cp;
@@ -161,6 +169,7 @@ u16 sm64iquedx_unicode_to_code(u32 cp) {
 u32 sm64iquedx_code_to_unicode(u16 code) {
     u32 index;
 
+    if (code >= SM64IQUEDX_UNIFONT_CODE_BASE) { return sm64iquedx_unifont_cp_for_code(code); }
     if (code < SM64IQUEDX_GLYPH_FIRST_E) { return 0; }
     index = (u32) (code - SM64IQUEDX_GLYPH_FIRST_E);
     if (index >= sizeof(sSm64IqueDxCodeToUnicode) / sizeof(sSm64IqueDxCodeToUnicode[0])) { return 0; }

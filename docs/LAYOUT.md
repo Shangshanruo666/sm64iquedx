@@ -21,6 +21,8 @@ src/pc/sm64iquedx/
 | `sm64iquedx_config.c` | `sm64iquedx.cfg` 读写与启动校验 |
 | `sm64iquedx_config.h` | 配置接口 |
 | `sm64iquedx_font.c` | 中文和彩色 HUD 字形 |
+| `sm64iquedx_unifont.c` | DJUI 中文字库，运行时读上游图集 |
+| `sm64iquedx_unifont.h` | DJUI 中文字库接口 |
 | `sm64iquedx_rom.c` | 神游 ROM 资源解析 |
 | `sm64iquedx_rom_finder.cpp` | ROM 查找、MD5 校验和用户目录复制 |
 | `sm64iquedx_unicode.c` | UTF-8 与引擎文本转换 |

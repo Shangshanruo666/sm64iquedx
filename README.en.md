@@ -12,12 +12,16 @@ tree, and touches upstream files only through small hook patches.
 
 - Opens a settings panel from Settings -> Misc -> "sm64iquedx Settings", with
   the setting list on the left and its description on the right.
-- Four switches -- Chinese font, text, textures, and colourful titles -- each
-  controlling one resource the module reads from the iQue ROM.
+- Five switches -- Chinese font (iQue), Chinese font (DJUI), Chinese text,
+  Chinese textures, and colourful titles. The iQue entries read the iQue ROM;
+  the DJUI font draws from the Unifont atlas of the Chinese sm64coopdx
+  localisation (6791 glyphs); it needs no ROM.
+- The two Chinese fonts are exclusive: enabling one clears the other. Chinese
+  text works with either of them.
 - The switches live in `sm64iquedx.cfg` next to the executable (on Android,
   beside `dynos/` and `mods/`), and hand edits to that file work as well. At
-  startup the file is reset to all-off when the ROM is missing, and to all-on
-  when text is enabled without the font.
+  startup the iQue entries are turned off when the ROM is missing, and turned
+  all-on when text is enabled while both fonts are off.
 - Supports desktop and Android builds and can be installed alongside
   `djui_modern`.
 - The upstream tree still builds on its own without the module: every call

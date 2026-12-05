@@ -10,6 +10,7 @@
 #include "game/segment2.h"
 #include "sm64iquedx_font.h"
 #include "sm64iquedx_unicode.h"
+#include "sm64iquedx_unifont.h"
 #include "pc/djui/djui_font.h"
 
 // Glyph data is filled by sm64iquedx_rom_load().
@@ -46,9 +47,11 @@ static void sm64iquedx_decode_glyph(u32 index) {
     sSm64IqueDxGlyphDecoded[index] = 1;
 }
 
-// Returns stable IA8 data for a CJK code, or NULL outside the atlas.
+// Returns stable IA8 data for a CJK code, or NULL outside the atlases.
 u8 *sm64iquedx_font_get_glyph(u16 code) {
     u32 index;
+
+    if (code >= SM64IQUEDX_UNIFONT_CODE_BASE) { return sm64iquedx_unifont_glyph(code); }
 
     if (code < SM64IQUEDX_ROM_GLYPH_BASE || code >= SM64IQUEDX_ROM_GLYPH_BASE + SM64IQUEDX_GLYPH_COUNT) { return NULL; }
     index = code - SM64IQUEDX_ROM_GLYPH_BASE;

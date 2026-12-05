@@ -11,11 +11,13 @@
 ## 功能
 
 - 设置 → 其他 → "sm64iquedx设置"打开二级菜单，左侧列表、右侧说明。
-- 四个开关：中文字库（神游）、中文文本（神游）、中文纹理（神游）、
-  彩色中文标题（神游），逐项控制从神游 ROM 读取的字形、文本、贴图与彩色标题。
+- 五个开关：中文字库（神游）、中文字库（DJUI）、中文文本（神游）、
+  中文纹理（神游）、彩色中文标题（神游）。带（神游）的几项读取神游 ROM，
+  中文字库（DJUI）直接用上游打包的 Unifont 图集（6791 字），不需要 ROM。
+- 两套中文字库互斥，打开一套会关掉另一套；中文文本任意一套字库都能配。
 - 开关状态保存在可执行文件旁的 `sm64iquedx.cfg`（Android 与 `dynos/`、`mods/`
-  同级），手工编辑同样生效。启动时若 ROM 缺失却开了任一开关，配置还原为全关；
-  ROM 存在但只开文本没开字库时，配置还原为全开。
+  同级），手工编辑同样生效。启动时若 ROM 缺失却开了神游那几项，这几项还原为
+  关；ROM 存在但只开文本、两套字库都关着时，神游那几项还原为全开。
 - 支持桌面端及 Android 构建，可叠加 `djui_modern`。
 - 模块缺席时上游源码树仍可独立编译：原版文件里的调用点带 `weak` 空实现。
 - 界面文本编译在模块内，`lang/` 每个语言一个 ini，覆盖与 `djui_modern` 相同的
@@ -82,6 +84,8 @@ sm64iquedx_settings.c        二级菜单
 sm64iquedx_lang.c            语言表查询
 sm64iquedx_lang_data.h       语言表，由 tools/make_lang_c.py 生成
 sm64iquedx_font.c            字形绘制
+sm64iquedx_unifont.c         DJUI 字库，读上游图集
+sm64iquedx_unifont.h         DJUI 字库接口
 sm64iquedx_rom.c             ROM 资源解析
 sm64iquedx_rom_finder.cpp    ROM 查找
 sm64iquedx_textures.c        神游贴图覆盖

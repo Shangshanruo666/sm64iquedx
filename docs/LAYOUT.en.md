@@ -20,6 +20,8 @@ store complete modified upstream files.
 | `sm64iquedx_config.c` | `sm64iquedx.cfg` read/write and startup checks |
 | `sm64iquedx_config.h` | config interface |
 | `sm64iquedx_font.c` | Chinese and coloured HUD glyph rendering |
+| `sm64iquedx_unifont.c` | DJUI Chinese font, reads the upstream atlas at runtime |
+| `sm64iquedx_unifont.h` | DJUI Chinese font interface |
 | `sm64iquedx_rom.c` | iQue ROM resource parsing |
 | `sm64iquedx_rom_finder.cpp` | ROM lookup and MD5 validation |
 | `sm64iquedx_unicode.c` | UTF-8 and engine text conversion |
