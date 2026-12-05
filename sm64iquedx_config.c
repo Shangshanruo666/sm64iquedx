@@ -8,6 +8,7 @@
 
 #include "sm64iquedx.h"
 #include "sm64iquedx_config.h"
+#include "sm64iquedx_unifont.h"
 #include "pc/debuglog.h"
 #include "pc/fs/fs.h"
 #include "pc/platform.h"
@@ -238,6 +239,12 @@ void sm64iquedx_config_save(void) {
 bool sm64iquedx_config_sanitize(bool romPresent) {
     bool changed = false;
     int i;
+
+    // 原版上游没有 DJUI 中文字库的图集，配置里残留的这一项要关掉。
+    if (!sm64iquedx_unifont_available() && sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]) {
+        sFlags[SM64IQUEDX_FEATURE_DJUI_FONT] = false;
+        changed = true;
+    }
 
     if (!romPresent) {
         // 没有 ROM 时神游那几项一个也用不了，DJUI 字库不受影响。

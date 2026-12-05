@@ -6,6 +6,7 @@
 #include "sm64iquedx_config.h"
 #include "sm64iquedx_rom.h"
 #include "sm64iquedx_textures.h"
+#include "sm64iquedx_unifont.h"
 #include "pc/debuglog.h"
 #include "game/segment2.h"
 
@@ -31,9 +32,10 @@ static bool sm64iquedx_font_wanted(void) {
 }
 
 bool sm64iquedx_feature_available(enum Sm64IqueDxFeature feature) {
-    // DJUI 字库的位图由上游打包进可执行文件，不需要神游 ROM。
+    // DJUI 字库的位图由上游打包进可执行文件，不需要神游 ROM；但原版上游没
+    // 有那张图集，此时这一项在设置面板里显示为不可用。
     if (feature == SM64IQUEDX_FEATURE_DJUI_FONT) {
-        return true;
+        return sm64iquedx_unifont_available();
     }
     if (feature == SM64IQUEDX_FEATURE_TEXT) {
         return sm64iquedx_load_rom() && sm64iquedx_font_wanted();
@@ -44,7 +46,9 @@ bool sm64iquedx_feature_available(enum Sm64IqueDxFeature feature) {
 void sm64iquedx_apply_features(void) {
     bool const rom = sm64iquedx_load_rom();
 
-    gSm64IqueDxDjuiFontActive = (*sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT)) ? 1 : 0;
+    // 配置文件可能来自带图集的构建，换到原版上游后要按当前构建的实际能力取值。
+    gSm64IqueDxDjuiFontActive = (sm64iquedx_unifont_available()
+                                 && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT)) ? 1 : 0;
     gSm64IqueDxFontActive     = (rom && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT)) ? 1 : 0;
     if (gSm64IqueDxDjuiFontActive) {
         gSm64IqueDxFontActive = 1;

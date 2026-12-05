@@ -15,6 +15,21 @@
 
 #define SM64IQUEDX_UNIFONT_CODE_BASE 0x1000
 
+// 只有汉化版上游才带这张图集。原版上游的 bin/custom_font.c 里打包的是日文
+// 字库，没有 texture_font_cn，也没有 cn_glyphs.h。这里用 __has_include 判断，
+// 两种上游都能编过；判断为假时 DJUI 字库在设置面板里显示为不可用。
+#if defined(__has_include)
+#  if __has_include("pc/djui/cn_glyphs.h")
+#    define SM64IQUEDX_UNIFONT_AVAILABLE 1
+#  endif
+#endif
+#ifndef SM64IQUEDX_UNIFONT_AVAILABLE
+#  define SM64IQUEDX_UNIFONT_AVAILABLE 0
+#endif
+
+// 当前上游是否带 DJUI 中文字库。
+bool sm64iquedx_unifont_available(void);
+
 // 码点对应的字形码，图集里没有这个字时返回 0。
 u16 sm64iquedx_unifont_code_for_cp(u32 cp);
 

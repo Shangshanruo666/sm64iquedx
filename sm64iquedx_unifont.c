@@ -2,6 +2,9 @@
 //
 // 不保存字形副本：码点交给上游的 djui_unicode_get_sprite_index() 定位格号，
 // 渲染时再按需要那张图集取像素。
+//
+// 原版上游没有这张图集，这里整段编译掉，只留 sm64iquedx_unifont_available()
+// 返回 false，设置面板据此把这一项显示为不可用。
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -13,6 +16,12 @@
 #include "sm64iquedx_font.h"
 #include "sm64iquedx_unifont.h"
 #include "sm64iquedx_unicode.h"
+
+bool sm64iquedx_unifont_available(void) {
+    return SM64IQUEDX_UNIFONT_AVAILABLE != 0;
+}
+
+#if SM64IQUEDX_UNIFONT_AVAILABLE
 
 // bin/custom_font.c 打包进可执行文件的图集。模块以 sm64coopdx-Chinese 为上游，
 // 这个符号由上游的 bin 目录提供。
@@ -109,3 +118,22 @@ u8 *sm64iquedx_unifont_glyph(u16 code) {
     }
     return sSm64IqueDxUnifontTiles[index];
 }
+
+#else
+
+u16 sm64iquedx_unifont_code_for_cp(u32 cp) {
+    (void) cp;
+    return 0;
+}
+
+u32 sm64iquedx_unifont_cp_for_code(u16 code) {
+    (void) code;
+    return 0;
+}
+
+u8 *sm64iquedx_unifont_glyph(u16 code) {
+    (void) code;
+    return NULL;
+}
+
+#endif
