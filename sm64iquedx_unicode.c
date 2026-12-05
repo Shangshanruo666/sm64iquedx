@@ -24,6 +24,39 @@ void sm64iquedx_register_utf8_string(const u8 *str);
 static s32 sm64iquedx_vanilla_glyph_for(u32 cp);
 static bool sm64iquedx_apply_alias(u32 cp, Sm64IqueDxChar *ch);
 
+// Single bytes the iQue dialogue font defines above 0x80. They are glyph codes,
+// not UTF-8 lead bytes, so both the character walker and the UTF-8 validator
+// have to recognise them.
+static bool sm64iquedx_is_vanilla_byte(u8 b) {
+    switch (b) {
+        case 0x9F: // dash
+        case 0xD0: // slash
+        case 0xD1: // "the"
+        case 0xD2: // "you"
+        case 0xE0: // star count placeholder
+        case 0xE1: // (
+        case 0xE2: // )(
+        case 0xE3: // )
+        case 0xE4: // left-right arrow
+        case 0xE5: // &
+        case 0xE6: // :
+        case 0xF2: // !
+        case 0xF3: // %
+        case 0xF4: // ?
+        case 0xF5: // opening quote
+        case 0xF6: // closing quote
+        case 0xF7: // ~
+        case 0xF9: // coin
+        case 0xFA: // filled star
+        case 0xFB: // multiply
+        case 0xFC: // interpunct
+        case 0xFD: // empty star
+            return true;
+        default:
+            return false;
+    }
+}
+
 // UTF-8 walker. Invalid input consumes at least one byte and renders as '?'.
 
 Sm64IqueDxChar sm64iquedx_read_char(const u8 *str, s32 index) {
@@ -65,8 +98,13 @@ Sm64IqueDxChar sm64iquedx_read_char(const u8 *str, s32 index) {
         return ch;
     }
 
-    // Legacy LUT glyphs are not UTF-8 lead bytes.
-    if (b == 0xFA || b == 0xFC || b == 0xFD) {
+    // Legacy LUT glyphs are not UTF-8 lead bytes. Every single byte the iQue
+    // dialogue font defines above 0x80 has to be recognised here, or it gets
+    // read as a truncated UTF-8 sequence and turns into '?' -- which is how the
+    // star count in the locked-door dialogue used to vanish (0xE0 is the
+    // placeholder that render_star_count_dialog_text() replaces with the
+    // number).
+    if (sm64iquedx_is_vanilla_byte(b)) {
         ch.kind = SM64IQUEDX_CHAR_LEGACY;
         ch.code = b;
         return ch;
@@ -568,9 +606,9 @@ bool sm64iquedx_text_is_utf8(const u8 *str) {
     if (str == NULL) { return false; }
     while (str[i] != SM64IQUEDX_CHAR_TERM_E) {
         u8 b = str[i];
-        if (b == SM64IQUEDX_CHAR_NEWLINE_E || b == SM64IQUEDX_CHAR_SPACE_E) {
+        if (b == SM64IQUEDX_CHAR_NEWLINE_E || b == SM64IQUEDX_CHAR_SPACE_E || b < 0x80) {
             i++;
-        } else if (b < 0x80) {
+        } else if (sm64iquedx_is_vanilla_byte(b)) {
             i++;
         } else if ((b & 0xE0) == 0xC0) {
             if ((str[i + 1] & 0xC0) != 0x80) { return false; }

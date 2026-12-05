@@ -1403,15 +1403,25 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
  
      handle_menu_scrolling(MENU_SCROLL_VERTICAL, index, 1, 4);
-@@ -2560,7 +3392,7 @@ void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
+@@ -2559,11 +3389,15 @@ void render_pause_course_options(s16 x, s16 y, s8 *index, s16 yIndex) {
+     gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
      print_generic_string(x + 10, y - 2, textContinue);
-     print_generic_string(x + 10, y - 17, textExitCourse);
+-    print_generic_string(x + 10, y - 17, textExitCourse);
 -    print_generic_string(x + 10, y - 32, TEXT_EXIT_TO_CASTLE);
-+    print_generic_string(x + 10, y - 32, textExitToCastle);
++    // CN labels are 16px tall, so the vanilla 15px pitch leaves no gap
++    // between rows. Follow the CN line step once the labels come from the
++    // iQue table.
++    s16 const step = sm64iquedx_is_cn_string(textContinue) ? CN_LINE_STEP : 15;
++    print_generic_string(x + 10, y - 2 - step, textExitCourse);
++    print_generic_string(x + 10, y - 2 - 2 * step, textExitToCastle);
  
      if (index[0] != 4) {
-         print_generic_string(x + 10, y - 47, textCameraAngleR);
+-        print_generic_string(x + 10, y - 47, textCameraAngleR);
++        print_generic_string(x + 10, y - 2 - 3 * step, textCameraAngleR);
+         gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
+ 
+         create_dl_translation_matrix(MENU_MTX_PUSH, x - X_VAL8, (y - ((index[0] - 1) * yIndex)) - Y_VAL8, 0);
 @@ -2630,12 +3462,83 @@ void highlight_last_course_complete_stars(void) {
      gDialogLineNum = courseDone;
  }
