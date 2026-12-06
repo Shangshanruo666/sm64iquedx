@@ -680,6 +680,56 @@ bool sm64iquedx_string_has_wide(const u8 *str) {
     }
 }
 
+// True when the bytes themselves carry a wide character, whatever the pointer.
+//
+// sm64iquedx_is_cn_string() matches strings by identity, so a buffer that was
+// never registered falls back to this. Vanilla text cannot trip it: its high
+// bytes are single glyph codes, and a glyph code followed by another one is not
+// a well-formed UTF-8 sequence.
+bool sm64iquedx_text_looks_wide_utf8(const u8 *str) {
+    s32 i = 0;
+
+    if (str == NULL) { return false; }
+
+    while (i < 4096 && str[i] != SM64IQUEDX_CHAR_TERM_E) {
+        u8 const b = str[i];
+        s32 need;
+        s32 k;
+        u32 cp;
+
+        if (b < 0x80 || b == SM64IQUEDX_CHAR_NEWLINE_E || b == SM64IQUEDX_CHAR_SPACE_E) {
+            i++;
+            continue;
+        }
+
+        if ((b & 0xE0) == 0xC0) { need = 1; cp = b & 0x1F; }
+        else if ((b & 0xF0) == 0xE0) { need = 2; cp = b & 0x0F; }
+        else if ((b & 0xF8) == 0xF0) { need = 3; cp = b & 0x07; }
+        else { i++; continue; }
+
+        // Read one byte at a time: the terminator can sit right after the lead
+        // byte, and a whole-sequence decoder would run past the buffer end.
+        for (k = 1; k <= need; k++) {
+            if (!sm64iquedx_is_utf8_tail(str[i + k])) { break; }
+            cp = (cp << 6) | ((u8) str[i + k] & 0x3F);
+        }
+
+        if (k <= need) {
+            // Legacy glyph byte: not part of a sequence, keep scanning.
+            i++;
+            continue;
+        }
+
+        // Requiring the atlas to have the character keeps vanilla text from
+        // matching by accident: 0xE5 (the "&" glyph) followed by two 0x9E
+        // spaces is a well-formed sequence for U+579E, which is not in it.
+        if (cp >= 0x2E80 && sm64iquedx_unicode_to_code(cp) != 0) { return true; }
+
+        i += need + 1;
+    }
+    return false;
+}
+
 bool sm64iquedx_text_is_utf8(const u8 *str) {
     s32 i = 0;
 

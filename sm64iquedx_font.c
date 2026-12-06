@@ -402,7 +402,11 @@ bool sm64iquedx_is_cn_string(const u8 *str) {
     // Callers may pass a pointer into the middle of a name.
     if (sm64iquedx_rom_name_contains(str)) { return true; }
 
-    return false;
+    // Last resort: recognise the bytes themselves. Everything above matches by
+    // pointer, so a buffer that was never registered -- or whose entry was
+    // evicted -- falls through and gets drawn one byte at a time, which turns
+    // UTF-8 Chinese into the symbols its lead bytes happen to encode.
+    return sm64iquedx_text_looks_wide_utf8(str);
 }
 
 const u8 *sm64iquedx_label_get(Sm64IqueDxLabelId id) {

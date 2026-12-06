@@ -53,6 +53,7 @@ s32 sm64iquedx_utf8_to_ascii(char *out, s32 cap, const char *src);
 // True when the string contains a full-width ideograph.
 bool sm64iquedx_string_has_wide(const u8 *str);
 bool sm64iquedx_text_is_utf8(const u8 *str);
+bool sm64iquedx_text_looks_wide_utf8(const u8 *str);
 
 // Returns the pixel width using the supplied vanilla width table.
 f32 sm64iquedx_char_width_of(const Sm64IqueDxChar *ch, const u8 *vanillaWidths);
