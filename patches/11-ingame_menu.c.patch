@@ -1237,10 +1237,10 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
 +    bool cnPack = CN_TEXT_ACTIVE();
 +    u8 *courseName = courseNameRaw + 3;
 +    {
-+        // Main-course names come from the CN-aware table so the pause header
-+        // shows Chinese too. Non-main courses keep the vanilla helper, which
-+        // still has to supply the synthetic castle/ending names.
-+        const u8 *cnName = (cnPack && gCurrCourseNum >= COURSE_MIN && gCurrCourseNum <= COURSE_STAGES_MAX)
++        // Course names come from the CN-aware table so the pause header shows
++        // Chinese too. The bound is COURSE_MAX, not COURSE_STAGES_MAX: a bonus
++        // course is numbered past the main fifteen and still owns a slot.
++        const u8 *cnName = (cnPack && gCurrCourseNum >= COURSE_MIN && gCurrCourseNum <= COURSE_MAX)
 +            ? ingame_menu_get_course_name(gCurrCourseNum) : NULL;
 +        if (cnName != NULL) {
 +            courseName = (u8 *)sm64iquedx_strip_course_name_decoration(cnName);

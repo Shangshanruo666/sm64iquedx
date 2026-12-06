@@ -290,33 +290,71 @@ s32 sm64iquedx_draw_hud_pseudo(s32 x, s32 y, u8 code) {
 }
 
 // Registry for mod-supplied UTF-8 buffers.
+//
+// The length is stored alongside the pointer because callers pass interior
+// pointers: the pause menu drops the three leading bytes of a course name
+// ("   Castle Secret Stars") and hands the result to print_generic_string().
+// An exact-pointer lookup then misses, the string falls back to the vanilla
+// one-byte renderer, and a CJK name such as "   奖励星星" comes out as the
+// first byte of each character drawn as a symbol.
 #define SM64IQUEDX_UTF8_REGISTRY_MAX 512
 static const u8 *sSm64IqueDxUtf8Registry[SM64IQUEDX_UTF8_REGISTRY_MAX];
+static u32 sSm64IqueDxUtf8RegistryLen[SM64IQUEDX_UTF8_REGISTRY_MAX];
 static u32 sSm64IqueDxUtf8RegistryCount = 0;
 static u32 sSm64IqueDxUtf8RegistryNext = 0;
 
 static bool sm64iquedx_is_registered_utf8(const u8 *str);
 
 void sm64iquedx_register_utf8_string(const u8 *str) {
+    u32 len;
+    u32 i;
+
     if (str == NULL) { return; }
 
-    // Static name buffers are re-registered every frame.
-    if (sm64iquedx_is_registered_utf8(str)) { return; }
+    // The buffer is terminated with 0xFF, not NUL, and a newline is 0xFE.
+    // 0xFF never occurs inside a UTF-8 sequence, so this is the safe stop byte.
+    for (len = 0; len < 4096 && str[len] != SM64IQUEDX_CHAR_BYTE_TERMINATOR; len++) {
+    }
+
+    // Not one of ours: every buffer this module produces is terminated.
+    if (len >= 4096) { return; }
+    len++;
+
+    // Static name buffers are re-registered every frame; refresh the length so a
+    // recycled heap address cannot keep a stale one.
+    for (i = 0; i < sSm64IqueDxUtf8RegistryCount; i++) {
+        if (sSm64IqueDxUtf8Registry[i] == str) {
+            sSm64IqueDxUtf8RegistryLen[i] = len;
+            return;
+        }
+    }
 
     if (sSm64IqueDxUtf8RegistryCount < SM64IQUEDX_UTF8_REGISTRY_MAX) {
-        sSm64IqueDxUtf8Registry[sSm64IqueDxUtf8RegistryCount++] = str;
+        sSm64IqueDxUtf8Registry[sSm64IqueDxUtf8RegistryCount] = str;
+        sSm64IqueDxUtf8RegistryLen[sSm64IqueDxUtf8RegistryCount] = len;
+        sSm64IqueDxUtf8RegistryCount++;
         return;
     }
 
     // Replace the oldest entry when full.
     sSm64IqueDxUtf8Registry[sSm64IqueDxUtf8RegistryNext] = str;
+    sSm64IqueDxUtf8RegistryLen[sSm64IqueDxUtf8RegistryNext] = len;
     sSm64IqueDxUtf8RegistryNext = (sSm64IqueDxUtf8RegistryNext + 1) % SM64IQUEDX_UTF8_REGISTRY_MAX;
 }
 
+// Matches any pointer into a registered buffer, not just its first byte.
+//
+// The terminator is checked as well: a mod's heap buffer can be freed without
+// the registry hearing about it, and the allocator may then hand the same
+// address to something unrelated. A live entry still ends where it ended when
+// it was registered, so a missing 0xFF there means the range is stale.
 static bool sm64iquedx_is_registered_utf8(const u8 *str) {
     u32 i;
     for (i = 0; i < sSm64IqueDxUtf8RegistryCount; i++) {
-        if (sSm64IqueDxUtf8Registry[i] == str) { return true; }
+        const u8 *base = sSm64IqueDxUtf8Registry[i];
+        u32 len = sSm64IqueDxUtf8RegistryLen[i];
+        if (len == 0 || base[len - 1] != SM64IQUEDX_CHAR_BYTE_TERMINATOR) { continue; }
+        if (str >= base && str < base + len) { return true; }
     }
     return false;
 }
@@ -329,7 +367,9 @@ void sm64iquedx_unregister_utf8_string(const u8 *str) {
 
     for (i = 0; i < sSm64IqueDxUtf8RegistryCount; i++) {
         if (sSm64IqueDxUtf8Registry[i] != str) { continue; }
-        sSm64IqueDxUtf8Registry[i] = sSm64IqueDxUtf8Registry[--sSm64IqueDxUtf8RegistryCount];
+        sSm64IqueDxUtf8RegistryCount--;
+        sSm64IqueDxUtf8Registry[i] = sSm64IqueDxUtf8Registry[sSm64IqueDxUtf8RegistryCount];
+        sSm64IqueDxUtf8RegistryLen[i] = sSm64IqueDxUtf8RegistryLen[sSm64IqueDxUtf8RegistryCount];
         if (sSm64IqueDxUtf8RegistryNext >= sSm64IqueDxUtf8RegistryCount) { sSm64IqueDxUtf8RegistryNext = 0; }
         return;
     }
