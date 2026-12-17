@@ -24,7 +24,8 @@ src/pc/sm64iquedx/src/
 | `sm64iquedx.h` | 模块对外接口 |
 | `sm64iquedx_config.c` | `sm64iquedx.cfg` 读写与启动校验 |
 | `sm64iquedx_config.h` | 配置接口 |
-| `sm64iquedx_font.c` | 中文和彩色 HUD 字形 |
+| `sm64iquedx_font.c` | 中文和彩色 HUD 字形；导出字模数组供 DynOS 覆盖 |
+| `sm64iquedx_dynos_tex.h` | 供 `data/dynos_mgr_builtin_externs.h` 引用的字模数组声明 |
 | `sm64iquedx_unifont.c` | DJUI 中文字库，运行时读上游图集 |
 | `sm64iquedx_unifont.h` | DJUI 中文字库接口 |
 | `sm64iquedx_rom.c` | 神游 ROM 资源解析 |
@@ -37,11 +38,11 @@ src/pc/sm64iquedx/src/
 | `sm64iquedx_lang.c` | 模块语言表查询 |
 | `sm64iquedx_lang_data.h` | 语言表，由 `tools/make_lang_c.py` 从 `lang/*.ini` 生成 |
 | `sm64iquedx_intro_data.c` | 标题画面显示列表 |
-| `data/` | 编码映射、字库约束、固定标签与对话索引（编译期头文件，随源码一起） |
+| `data/` | 编码映射、字库约束、固定标签与对话索引；`dynos_glyph_tex.inc` 是 DynOS 内置纹理表片段（编译期头文件，随源码一起） |
 | `lang/` | 界面文本，每个语言一个 ini |
 | `patches/` | 上游 hook 补丁与 `markers.txt`，详见 `patches/README.md` |
 | `install.sh` | 一键安装器：问需求、补构建依赖、克隆上游、放模块，再按需调 `tools/patch.sh` 与 `tools/package.sh` |
-| `tools/` | `patch.sh`（补丁分级应用、幂等判定、回滚）、`make_patches.py`（补丁生成，含真 `git apply` 自检）、`preflight.sh`（按 `upstream.txt` 的 pin 预检补丁）、`make_lang_c.py`（语言表）、`check_patch_integrity.py`（补丁静态检查）、`package.sh`（打包入口） |
+| `tools/` | `patch.sh`（补丁分级应用、幂等判定、回滚）、`make_patches.py`（补丁生成，含真 `git apply` 自检）、`preflight.sh`（按 `upstream.txt` 的 pin 预检补丁）、`make_lang_c.py`（语言表）、`make_dynos_tex_inc.py`（DynOS 字形覆盖表）、`check_patch_integrity.py`（补丁静态检查）、`package.sh`（打包入口） |
 | `platform/` | 各平台打包脚本，由 `tools/package.sh` 调用 |
 
 ## 字体与 ROM 的边界
@@ -73,6 +74,33 @@ ROM 时会发生什么，改代码前必须先拎清：
    决定全部字形来源，`sm64iquedx_features_commit()` 里两个字库开关互斥 ——
    因此不会出现"一句话里混两种字体"，代价是**整句互斥、不按字回退**。
 
+## DynOS 高清字形覆盖
+
+神游 1072 个 CJK 字模与 124 个彩色 HUD 标题格都作为内置纹理登记在
+`sDynosBuiltinTexs` 里，DynOS 包可以像覆盖原版贴图一样把它们换成高清 PNG：
+
+| 类别 | 数量 | 模块码段 | 包内 PNG 路径 | 节点名 |
+| --- | --- | --- | --- | --- |
+| CJK 字模（IA8，16×16） | 1072 | `0x0100`..`0x052F` | `textures/sm64iquedx/glyph_<码>.ia8.png` | `sm64iquedx_glyph_<码>` |
+| 彩色 HUD 格（RGBA16，16×16） | 124 | `0x3A`..`0xB5` | `textures/sm64iquedx/hud_<码>.rgba16.png` | `sm64iquedx_hud_<码>` |
+
+`<码>` 是模块字形码的大写十六进制（CJK 四位、HUD 两位），例如
+`textures/sm64iquedx/glyph_0100.ia8.png`、`textures/sm64iquedx/hud_3A.rgba16.png`。
+把 PNG 放进 `dynos/packs/<包名>/textures/sm64iquedx/` 即可，可以只覆盖其中一部分；
+游戏启动时 DynOS 会按路径匹配并自动在包根目录生成对应 `<节点名>.tex`，不需要
+手工放 `.tex`。路径区分大小写。
+
+PNG 尺寸任意，但绘制仍按 16×16 的逻辑格做 UV 归一化，所以不会改变排版；为了清晰
+建议用 16 的整数倍（如 64×64、96×96）。包启用时 DynOS 会把所有 `.tex` 的 RGBA32
+原始数据读进内存，整套 1196 张图的体积要自己权衡。
+
+实现上，`sm64iquedx_font.c` 把 `sSm64IqueDxGlyphIA8` 与 `sSm64IqueDxHudDense`
+定义成外部可见的稳定数组（声明在 `sm64iquedx_dynos_tex.h`），补丁 25/26 分别把
+数组声明引入 `data/dynos_mgr_builtin_externs.h`，并在 `data/dynos_mgr_builtin_tex.cpp`
+的 `sDynosBuiltinTexs[]` 里 `#include "pc/sm64iquedx/src/data/dynos_glyph_tex.inc"`。
+该片段由 `tools/make_dynos_tex_inc.py` 按 `data/glyphs.h`、`data/hud_glyphs.h`
+生成；码段或数量若有变化，重跑生成器即可，补丁本身不用改。
+
 ## 上游补丁
 
 补丁使用与 `djui_modern` 相同的命名：
@@ -80,7 +108,7 @@ ROM 时会发生什么，改代码前必须先拎清：
 ```text
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
-patches/25-Android.mk.android.patch
+patches/27-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -137,10 +165,10 @@ sh tools/preflight.sh
 
 它按 `upstream.txt` 浅取四个目标（原版 / 汉化版 / Android 原版 / Android
 汉化版），把本模块拷进 `src/pc/sm64iquedx`，跑 `tools/patch.sh --dry-run --strict`，
-再断言实际检查的补丁数等于 `markers.txt` 里该平台的条数（桌面 24、Android
-25）。四条断言缺一不可：只看退出码的话，路径写错导致一个补丁都没跑也会绿；
+再断言实际检查的补丁数等于 `markers.txt` 里该平台的条数（桌面 26、Android
+27）。四条断言缺一不可：只看退出码的话，路径写错导致一个补丁都没跑也会绿；
 不带 `--strict` 的话，`patch --fuzz=2` 会把 1~2 行的上下文漂移糊过去 —— 实测
-把某条补丁的上下文行改成原文不存在的内容，宽松模式照样 25/25 全绿。
+把某条补丁的上下文行改成原文不存在的内容，宽松模式照样 27/27 全绿。
 
 GitHub 默认不允许按 sha 浅取，脚本会退化为浅取默认分支再 `--deepen` 加深，
 直到 pin 的 commit 落进历史；取不到就明确报错，不会"验默认分支最新"糊过去。
@@ -339,7 +367,7 @@ python <本仓库>/tools/make_patches.py   --upstream <干净的上游基线>   
 
 `Android.mk` 只存在于 Android 分支，而补丁要同时覆盖两个平台，所以工作区里
 要放一份改好的 `Android.mk`（Android 基线 + 模块源目录），生成器才能据此
-产出 `25-Android.mk.android.patch`。
+产出 `27-Android.mk.android.patch`。
 
 工作区不需要纳入版本控制，放哪都行；补丁发布后删掉即可，上游 hook 的最终
 形态以 `patches/` 为准。

@@ -1,0 +1,12 @@
+diff --git a/data/dynos_mgr_builtin_externs.h b/data/dynos_mgr_builtin_externs.h
+--- a/data/dynos_mgr_builtin_externs.h
++++ b/data/dynos_mgr_builtin_externs.h
+@@ -1,5 +1,8 @@
+ #include "include/types.h"
+ 
++// iQue (Chinese) glyph tiles overridable by DynOS packs.
++#include "pc/sm64iquedx/src/sm64iquedx_dynos_tex.h"
++
+   //////////////
+  // Textures //
+ //////////////

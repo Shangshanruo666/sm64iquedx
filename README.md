@@ -49,6 +49,7 @@
 - 支持汉化 Romhacks 模组的对话框（因上）
 - 标题画面汉化支持，使用 [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) 显示标题画面（**注意你可能会遇到纹理花屏渲染问题，详见 [#1](https://github.com/toad114514/sm64iquedx/issues/1)**）
 - 可与 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 模块共存（**必须搭配汉化上游**，目前 djui_modern 还没有支持原版 Coopdx）
+- 支持 DynOS 高清纹理包覆盖神游 1072 个 CJK 字模与 124 个彩色 HUD 字形（`textures/sm64iquedx/...`）
 - 热切换，切换神游资源无需重启
 - 桌面 / 安卓 多平台支持
 - 支持生成特定系统的软件包

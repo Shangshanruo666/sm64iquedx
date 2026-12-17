@@ -61,7 +61,7 @@ alongside.
 
 ## What may go into a patch
 
-Only four kinds of content:
+Only five kinds of content:
 
 | Kind | Example |
 | --- | --- |
@@ -69,6 +69,7 @@ Only four kinds of content:
 | lifecycle calls | `sm64iquedx_init()`, `sm64iquedx_on_level_load()`, `sm64iquedx_on_rom_assets_loaded()` |
 | text render entry | module call sites inside the renderer |
 | UI entry | the DJUI settings button in the "Misc" panel |
+| DynOS texture table | hooks the glyph arrays into `sDynosBuiltinTexs` (`data/dynos_mgr_builtin_*`) |
 
 The module's font handling, ROM parsing, encoding conversion and texture
 overrides never appear in a patch.

@@ -16,6 +16,7 @@
 // Glyph data is filled by sm64iquedx_rom_load().
 #include "sm64iquedx_rom.h"
 #include "data/glyphs.h"
+#include "sm64iquedx_dynos_tex.h"
 
 // Fixed UI labels, stored in iQue encoding and converted on first use.
 #include "data/labels.inc.c"
@@ -23,12 +24,10 @@
 #define SM64IQUEDX_GLYPH_PITCH 16      // 16 pixels = 2 bytes per row (1bpp)
 #define SM64IQUEDX_GLYPH_STRIDE 2
 
-// IA8 uses one byte per texel.
-#define SM64IQUEDX_IA8_BYTES (SM64IQUEDX_GLYPH_W * SM64IQUEDX_GLYPH_H)
-
 // The renderer caches textures by source address, so every glyph needs a
-// stable tile.
-static u8 sSm64IqueDxGlyphIA8[SM64IQUEDX_GLYPH_COUNT][SM64IQUEDX_IA8_BYTES];
+// stable tile. Also listed in sDynosBuiltinTexs so DynOS packs can override
+// individual glyphs with HD PNGs.
+ALIGNED8 u8 sSm64IqueDxGlyphIA8[SM64IQUEDX_GLYPH_COUNT][SM64IQUEDX_GLYPH_IA8_BYTES];
 static u8 sSm64IqueDxGlyphDecoded[SM64IQUEDX_GLYPH_COUNT];
 
 // Expands a 16x16 1bpp glyph into an opaque IA8 tile.
@@ -179,8 +178,9 @@ u8 sm64iquedx_glyph_vanilla_byte(u16 code) {
 // Coloured title glyphs use single-byte codes.
 #include "data/hud_glyphs.h"
 
-// One stable big-endian RGBA16 cell per code.
-static u8 sSm64IqueDxHudDense[SM64IQUEDX_HUD_COUNT][SM64IQUEDX_HUD_TEXELS * 2];
+// One stable big-endian RGBA16 cell per code. Also listed in
+// sDynosBuiltinTexs so DynOS packs can override individual cells with HD PNGs.
+ALIGNED8 u8 sSm64IqueDxHudDense[SM64IQUEDX_HUD_COUNT][SM64IQUEDX_HUD_TILE_BYTES];
 static u8 sSm64IqueDxHudDenseValid[SM64IQUEDX_HUD_COUNT];
 
 u8 *sm64iquedx_font_get_hud_glyph(u8 code) {

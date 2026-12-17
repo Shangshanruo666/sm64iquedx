@@ -52,6 +52,7 @@ DJUI font starts off).
   upstream (6791 glyphs, more than the iQue font), at the normal UI font size, with no ROM needed
 - Title-screen localisation: coopdx skips the title screen by default, so [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) is needed to see it; once that mod is on, a garbled Press Start screen is a CoopDX bug, not this module
 - Coexists with [djui_modern](https://github.com/Shangshanruo666/djui_modern) (**Chinese upstream only**; djui_modern does not support vanilla coopdx yet)
+- HD texture-pack overrides for the 1072 iQue CJK glyphs and 124 coloured HUD glyphs through DynOS (`textures/sm64iquedx/...`)
 - Hot switching: no restart when changing iQue assets
 - Desktop and Android
 - Generates installable packages for a few systems
