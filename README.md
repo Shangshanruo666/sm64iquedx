@@ -78,8 +78,7 @@ sh install.sh --help                         # 更多参数欢迎 help 查询 ee
 
 ## 从 Arch User Repo 构建（目前不可用）
 
-**（对不起最近AUR还是不给开放注册加上作者没账户所以不可用，我目前也没打算向 aur-general 提交发布请求）** <i style="text-size: 8px;">那你写这个干什么用（大嘘）</i>
-
+**（对不起最近AUR还是不给开放注册加上作者没账户所以不可用，我目前也没打算向 aur-general 提交发布请求）** *那你写这个干什么用（大嘘）*
 ```bash
 yay -S sm64iquedx-git
 ```
