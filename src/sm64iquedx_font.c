@@ -8,6 +8,7 @@
 #include "macros.h"
 #include "game/ingame_menu.h"
 #include "game/segment2.h"
+#include "sm64iquedx_djui_modern_font.h"
 #include "sm64iquedx_font.h"
 #include "sm64iquedx_unicode.h"
 #include "sm64iquedx_unifont.h"
@@ -97,6 +98,8 @@ void sm64iquedx_font_render_char(u16 code) {
         return;
     }
 
+    if (sm64iquedx_djui_modern_font_render_char(code)) { return; }
+
     glyph = sm64iquedx_font_get_glyph(code);
     if (glyph == NULL) {
         // Unknown code: draw nothing rather than a misleading '?'. This is the
@@ -116,7 +119,11 @@ void sm64iquedx_font_render_char(u16 code) {
 // Draws with a texture rectangle. HUD Y grows downward and bypasses the menu
 // modelview matrix.
 void sm64iquedx_draw_glyph_rect(s32 x, s32 y, u16 code) {
-    u8 *glyph = sm64iquedx_font_get_glyph(code);
+    u8 *glyph;
+
+    if (sm64iquedx_djui_modern_font_render_rect(code, x, y, SM64IQUEDX_GLYPH_W)) { return; }
+
+    glyph = sm64iquedx_font_get_glyph(code);
 
     if (glyph == NULL) {
         return;
@@ -133,7 +140,11 @@ void sm64iquedx_draw_glyph_rect(s32 x, s32 y, u16 code) {
 
 // Draws into a smaller cell for fixed-pitch lists.
 void sm64iquedx_draw_glyph_rect_scaled(s32 x, s32 y, u16 code, s32 cell) {
-    u8 *glyph = sm64iquedx_font_get_glyph(code);
+    u8 *glyph;
+
+    if (sm64iquedx_djui_modern_font_render_rect(code, x, y, cell)) { return; }
+
+    glyph = sm64iquedx_font_get_glyph(code);
 
     if (glyph == NULL || cell <= 0) {
         return;

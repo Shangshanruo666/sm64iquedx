@@ -28,6 +28,8 @@ turns up undefined at link time.
 | `sm64iquedx_dynos_tex.h` | glyph array declarations included by `data/dynos_mgr_builtin_externs.h` |
 | `sm64iquedx_unifont.c` | DJUI Chinese font, reads the upstream atlas at runtime |
 | `sm64iquedx_unifont.h` | DJUI Chinese font interface |
+| `sm64iquedx_djui_modern_font.c` | djui_modern vector font, forwards to its interface font |
+| `sm64iquedx_djui_modern_font.h` | djui_modern vector font interface |
 | `sm64iquedx_rom.c` | iQue ROM resource parsing |
 | `sm64iquedx_rom_finder.cpp` | ROM lookup and MD5 validation |
 | `sm64iquedx_unicode.c` | UTF-8 and engine text conversion |
@@ -47,14 +49,15 @@ turns up undefined at link time.
 
 ## Fonts versus the ROM
 
-The two font switches decide *which atlas is used to draw a glyph*, not *where
-the text comes from*. That distinction decides what happens without an iQue ROM,
-so get it straight before touching the code:
+The three font switches decide *which atlas or font is used to draw a glyph*, not
+*where the text comes from*. That distinction decides what happens without an iQue
+ROM, so get it straight before touching the code:
 
 | Switch | Glyph source | Needs ROM |
 | --- | --- | --- |
 | Chinese font (iQue) | glyphs inside the ROM | yes |
 | Chinese font (DJUI) | the Unifont atlas bundled by upstream (Chinese upstream only) | no |
+| Text font (djui_modern) | the djui_modern vector font (only when djui_modern is installed) | no |
 | Chinese text (iQue) | — | **yes** |
 | Chinese textures (iQue) | textures inside the ROM | yes |
 | Coloured Chinese title (iQue) | assets inside the ROM | yes |
@@ -73,12 +76,18 @@ Three implementation facts:
    probes for `pc/djui/cn_glyphs.h` with `__has_include`; on the vanilla upstream
    it resolves to unavailable, the switch is greyed out in the settings panel and
    the start-up validation in `sm64iquedx_config.c` clears it.
-3. The two atlases use different code ranges (Unifont starts at
-   `SM64IQUEDX_UNIFONT_CODE_BASE`) and a single `gSm64IqueDxDjuiFontActive`
-   branch in `sm64iquedx_unicode_to_code()` decides the glyph source for
-   everything; the two font switches are mutually exclusive in
-   `sm64iquedx_features_commit()`. So a sentence can never mix both fonts — the
-   cost is that the choice is per string, with no per-character fallback.
+3. The djui_modern vector font is forwarded by `sm64iquedx_djui_modern_font.c`
+   to its interface font (`pc/djui_modern/djui_modern_iquedx.h`). Without
+   djui_modern that module compiles down to stubs, availability returns false,
+   the switch is greyed out in the settings panel and the start-up validation
+   clears it.
+4. The three fonts use different code ranges (both DJUI fonts start at `0x1000`
+   with their own internal numbering); `sm64iquedx_unicode_to_code()` picks the
+   glyph source for everything through `gSm64IqueDxDjuiFontActive` /
+   `gSm64IqueDxDjuiModernFontActive`, and `sm64iquedx_features_commit()` makes
+   the three font switches mutually exclusive. So a sentence can never mix two
+   fonts — the cost is that the choice is per string, with no per-character
+   fallback.
 
 ## HD glyph overrides through DynOS
 

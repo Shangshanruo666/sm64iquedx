@@ -46,6 +46,7 @@
 - 接近一比一复刻《神游马力欧64》的对话、字幕、菜单、贴图
 - 内置独立字体系统，代码层面完全支持中文
 - DJUI 中文字库支持，可复用汉化上游的 Unifont 图集（共 6791 字，可解决一些缺字问题）
+- djui_modern 文本字库支持，可复用它的矢量字体（默认文渊圆体，支持 27961 字形含中文与日文，可在字体目录放以 `_iquedx` 结尾的字体替换）
 - 支持汉化 Romhacks 模组的对话框（因上）
 - 标题画面汉化支持，使用 [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) 显示标题画面（**注意你可能会遇到纹理花屏渲染问题，详见 [#1](https://github.com/toad114514/sm64iquedx/issues/1)**）
 - 可与 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 模块共存（**必须搭配汉化上游**，目前 djui_modern 还没有支持原版 Coopdx）

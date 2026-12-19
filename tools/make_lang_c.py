@@ -19,6 +19,8 @@ FALLBACK_LANG = "English"
 def c_string(value):
     if len(value) >= 2 and value[0] == '"' and value[-1] == '"':
         value = value[1:-1]
+    # ini 里写的 `\n` 是换行转义，不是字面反斜杠加 n。
+    value = value.replace('\\n', '\n')
     value = value.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
     return '"%s"' % value
 

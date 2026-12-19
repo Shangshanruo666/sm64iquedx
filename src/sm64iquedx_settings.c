@@ -18,7 +18,7 @@
 #define SM64IQUEDX_PANEL_WIDTH (410.0f + 32.0f)
 
 static const char *const kLangKeys[SM64IQUEDX_FEATURE_COUNT] = {
-    "FONT", "DJUI_FONT", "TEXT", "TEXTURES", "TITLES",
+    "FONT", "DJUI_FONT", "DJUI_MODERN_FONT", "TEXT", "TEXTURES", "TITLES",
 };
 
 static struct DjuiCheckbox *sRows[SM64IQUEDX_FEATURE_COUNT];

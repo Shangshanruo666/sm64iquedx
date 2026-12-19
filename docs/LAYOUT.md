@@ -28,6 +28,8 @@ src/pc/sm64iquedx/src/
 | `sm64iquedx_dynos_tex.h` | 供 `data/dynos_mgr_builtin_externs.h` 引用的字模数组声明 |
 | `sm64iquedx_unifont.c` | DJUI 中文字库，运行时读上游图集 |
 | `sm64iquedx_unifont.h` | DJUI 中文字库接口 |
+| `sm64iquedx_djui_modern_font.c` | djui_modern 矢量字体字库，转发它的接口字体 |
+| `sm64iquedx_djui_modern_font.h` | djui_modern 矢量字体字库接口 |
 | `sm64iquedx_rom.c` | 神游 ROM 资源解析 |
 | `sm64iquedx_rom_finder.cpp` | ROM 查找、MD5 校验和用户目录复制 |
 | `sm64iquedx_unicode.c` | UTF-8 与引擎文本转换 |
@@ -47,13 +49,14 @@ src/pc/sm64iquedx/src/
 
 ## 字体与 ROM 的边界
 
-两套字库解决的是"用哪张图集画字"，不是"字从哪来"。这个区分决定了没有神游
-ROM 时会发生什么，改代码前必须先拎清：
+三套字库解决的是"用哪张图集或字体画字"，不是"字从哪来"。这个区分决定了没有
+神游 ROM 时会发生什么，改代码前必须先拎清：
 
 | 开关 | 字形来源 | 需要 ROM |
 | --- | --- | --- |
 | 中文字库（神游） | ROM 里的字模 | 是 |
 | 中文字库（DJUI） | 上游打包的 Unifont 图集（汉化版才有） | 否 |
+| 文本字库（djui_modern） | djui_modern 的矢量字体（装了 djui_modern 才有） | 否 |
 | 中文文本（神游） | —— | **是** |
 | 中文纹理（神游） | ROM 里的贴图 | 是 |
 | 彩色中文标题（神游） | ROM 里的资源 | 是 |
@@ -69,10 +72,14 @@ ROM 时会发生什么，改代码前必须先拎清：
 2. Unifont 图集只有汉化版上游带。`sm64iquedx_unifont.h` 用 `__has_include`
    探测 `pc/djui/cn_glyphs.h`，原版上游判为不可用，设置面板里该开关置灰，
    `sm64iquedx_config.c` 的启动校验也会把它关掉。
-3. 两套字库的码段不同（Unifont 从 `SM64IQUEDX_UNIFONT_CODE_BASE` 起），
-   `sm64iquedx_unicode_to_code()` 里**一处** `gSm64IqueDxDjuiFontActive` 分支
-   决定全部字形来源，`sm64iquedx_features_commit()` 里两个字库开关互斥 ——
-   因此不会出现"一句话里混两种字体"，代价是**整句互斥、不按字回退**。
+3. djui_modern 的矢量字体由 `sm64iquedx_djui_modern_font.c` 转发给它的接口
+   字体（`pc/djui_modern/djui_modern_iquedx.h`）。没装 djui_modern 时该模块整段
+   编译掉，可用性返回 false，设置面板里这一项置灰，启动校验也会把它关掉。
+4. 三套字库的码段不同（两套 DJUI 字库都从 `0x1000` 起，各自内部编号），
+   `sm64iquedx_unicode_to_code()` 里由 `gSm64IqueDxDjuiFontActive` /
+   `gSm64IqueDxDjuiModernFontActive` 决定全部字形来源，`sm64iquedx_features_commit()`
+   里三个字库开关三选一 —— 因此不会出现"一句话里混两种字体"，代价是**整句
+   互斥、不按字回退**。
 
 ## DynOS 高清字形覆盖
 
