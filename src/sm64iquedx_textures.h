@@ -14,7 +14,10 @@ const u8 *sm64iquedx_textures_select(const u8 *texture);
 // Returns the gauge offset in texels; positive values move downward.
 s32 sm64iquedx_textures_gauge_dy(void);
 
-// Returns the HUD-space Y offset for a gauge texture.
+// Returns the HUD-space Y offset for a gauge texture. Recognises both the
+// vanilla arrays and the pixel buffers of DynOS pack (HD) overrides, and
+// applies the iQue layout offset whenever the shell on screen is the iQue
+// artwork (localised ROM textures or a DynOS HD shell). No-op otherwise.
 f32 sm64iquedx_textures_gauge_texture_dy(const void *texture, f32 texelScale);
 
 // Refreshes the vanilla backup after ROM assets load.
