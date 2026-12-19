@@ -23,4 +23,29 @@
 extern ALIGNED8 u8 sSm64IqueDxGlyphIA8[SM64IQUEDX_GLYPH_COUNT][SM64IQUEDX_GLYPH_IA8_BYTES];
 extern ALIGNED8 u8 sSm64IqueDxHudDense[SM64IQUEDX_HUD_COUNT][SM64IQUEDX_HUD_TILE_BYTES];
 
+// Localised textures extracted from the iQue ROM.
+//
+// These keep their own buffers instead of overwriting the vanilla arrays:
+// DynOS keys overrides by texture address, so the localised version needs its
+// own slot (and its own paths, textures/sm64iquedx/...). While "Chinese
+// textures" is on, the renderer swaps the vanilla pointers for these
+// (sm64iquedx_textures_select); when it is off the vanilla buffers stay in use
+// and their DynOS entries (the English icons) apply as usual.
+#define SM64IQUEDX_TEX_POWER_METER_BYTES 4096
+#define SM64IQUEDX_TEX_MENU_COURSE_BYTES 4096
+#define SM64IQUEDX_TEX_TITLE_BYTES 3200
+
+extern ALIGNED8 u8 sSm64IqueDxTexPowerMeterLeftSide[SM64IQUEDX_TEX_POWER_METER_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexPowerMeterRightSide[SM64IQUEDX_TEX_POWER_METER_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexMenuCourseUpper[SM64IQUEDX_TEX_MENU_COURSE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexMenuCourseLower[SM64IQUEDX_TEX_MENU_COURSE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A0001C0[SM64IQUEDX_TEX_TITLE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A000E40[SM64IQUEDX_TEX_TITLE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A001AC0[SM64IQUEDX_TEX_TITLE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A002740[SM64IQUEDX_TEX_TITLE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A0033C0[SM64IQUEDX_TEX_TITLE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A004040[SM64IQUEDX_TEX_TITLE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A004CC0[SM64IQUEDX_TEX_TITLE_BYTES];
+extern ALIGNED8 u8 sSm64IqueDxTexTitle0A005940[SM64IQUEDX_TEX_TITLE_BYTES];
+
 #endif // SM64IQUEDX_DYNOS_TEX_H

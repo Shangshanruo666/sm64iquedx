@@ -1,0 +1,35 @@
+diff --git a/src/pc/gfx/gfx_pc.c b/src/pc/gfx/gfx_pc.c
+--- a/src/pc/gfx/gfx_pc.c
++++ b/src/pc/gfx/gfx_pc.c
+@@ -159,10 +159,31 @@ UNUSED static const uint8_t missing_texture[MISSING_W * MISSING_H * 4] = {
+     0x00, 0x00, 0x00, 0xFF,  0x00, 0x00, 0x00, 0xFF,  0xFF, 0x00, 0xFF, 0xFF,  0xFF, 0x00, 0xFF, 0xFF,
+ };
+ 
++// iQue (Chinese) text pack hooks.
++//
++// The module at src/pc/sm64iquedx/ provides the real implementations. These
++// empty weak definitions let this file compile and link when the module is
++// absent, so the upstream tree stays buildable on its own.
++//
++// The weak attribute belongs on the definition only. Adding it to a
++// declaration would demote the module's strong definition too, and the link
++// could silently pick the empty one.
++
++#if defined(__GNUC__)
++__attribute__((weak))
++#endif
++const u8 *sm64iquedx_textures_select(const u8 *texture) {
++    return texture;
++}
++
+ static bool sOnlyTextureChangeOnAddrChange = false;
+ static void gfx_update_loaded_texture(uint8_t tile_number, uint32_t size_bytes, const uint8_t* addr) {
+     if (tile_number >= MAX_TILES) { return; }
+     tile_number = rdp.texture_tile[tile_number].index;
++    // The module swaps the iQue-localised textures in while "Chinese textures"
++    // is on. They live in their own buffers so DynOS can give them separate
++    // slots from the vanilla (English) textures.
++    addr = sm64iquedx_textures_select(addr);
+     if (!sOnlyTextureChangeOnAddrChange) {
+         rdp.textures_changed[tile_number] = true;
+     } else if (!rdp.textures_changed[tile_number]) {

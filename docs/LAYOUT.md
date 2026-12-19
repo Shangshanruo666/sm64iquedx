@@ -108,6 +108,15 @@ PNG 尺寸任意，但绘制仍按 16×16 的逻辑格做 UV 归一化，所以�
 该片段由 `tools/make_dynos_tex_inc.py` 按 `data/glyphs.h`、`data/hud_glyphs.h`
 生成；码段或数量若有变化，重跑生成器即可，补丁本身不用改。
 
+除此之外，12 张神游本地化贴图（能量表左右半、关卡选择板上半/下半、标题画面 8 帧）
+也各占一个独立槽位，路径为 `textures/sm64iquedx/<名称>.rgba16.png`，节点名为
+`sm64iquedx_<名称>`，例如 `textures/sm64iquedx/power_meter_left_side.rgba16.png`、
+`textures/sm64iquedx/menu_course_upper.rgba16.png`。这些是模块自己的缓冲
+（`sSm64IqueDxTex*`），与原版贴图（`actors/power_meter/...` 等）是不同的纹理指针：
+开启「中文纹理」时，补丁 27 在 `gfx_pc.c` 的纹理加载处调用
+`sm64iquedx_textures_select()` 把原版指针换成模块缓冲，关闭时回到原版指针。因此
+关闭后英文原版图标及其 DynOS 覆盖照常显示，而开启时高清包可以为中文版本单独提供贴图。
+
 ## 上游补丁
 
 补丁使用与 `djui_modern` 相同的命名：
@@ -115,7 +124,8 @@ PNG 尺寸任意，但绘制仍按 16×16 的逻辑格做 UV 归一化，所以�
 ```text
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
-patches/27-Android.mk.android.patch
+patches/27-gfx_pc.c.patch
+patches/28-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -374,7 +384,7 @@ python <本仓库>/tools/make_patches.py   --upstream <干净的上游基线>   
 
 `Android.mk` 只存在于 Android 分支，而补丁要同时覆盖两个平台，所以工作区里
 要放一份改好的 `Android.mk`（Android 基线 + 模块源目录），生成器才能据此
-产出 `27-Android.mk.android.patch`。
+产出 `28-Android.mk.android.patch`。
 
 工作区不需要纳入版本控制，放哪都行；补丁发布后删掉即可，上游 hook 的最终
 形态以 `patches/` 为准。

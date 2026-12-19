@@ -36,5 +36,7 @@
 25-dynos_mgr_builtin_externs.h.android.patch|data/dynos_mgr_builtin_externs.h|// iQue (Chinese) glyph tiles overridable by DynOS packs.|android|normal
 26-dynos_mgr_builtin_tex.cpp.patch|data/dynos_mgr_builtin_tex.cpp|// iQue (Chinese) glyph tiles: 1072 CJK glyphs and 124 coloured HUD cells.|desktop|normal
 26-dynos_mgr_builtin_tex.cpp.android.patch|data/dynos_mgr_builtin_tex.cpp|// iQue (Chinese) glyph tiles: 1072 CJK glyphs and 124 coloured HUD cells.|android|normal
-27-Android.mk.android.patch|Android.mk|src/pc/sm64iquedx|android|normal
-27-Android.mk.android.djui_modern.patch|Android.mk|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|djui_modern
+27-gfx_pc.c.patch|src/pc/gfx/gfx_pc.c|// iQue (Chinese) text pack hooks.|any|normal
+27-gfx_pc.c.djui_modern.patch|src/pc/gfx/gfx_pc.c|// iQue (Chinese) text pack hooks.|any|djui_modern
+28-Android.mk.android.patch|Android.mk|src/pc/sm64iquedx|android|normal
+28-Android.mk.android.djui_modern.patch|Android.mk|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|djui_modern

@@ -6,6 +6,7 @@ struct Sm64IqueDxLangEntry { const char *key; const char *value; };
 static const struct Sm64IqueDxLangEntry sLang_Chinese[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "sm64iquedx 设置" },
+    { "ROM_MISSING", "未找到《神游马力欧》ROM！请将 baserom.cn.z64 放入游戏文件夹以使用完整功能！" },
     { "FONT", "中文字库（神游）" },
     { "FONT_DESC", "启用来自神游的中文字库，让对话、关卡名等 SM64 原生文本可渲染中文\n\n神游的中文字库仅 1072 字，在游玩汉化版 Rom-Hack 时容易出现缺字现象\n\nDynOS 高清纹理的字库支持需要打开该项才会使用" },
     { "DJUI_FONT", "中文字库（DJUI）" },
@@ -23,6 +24,7 @@ static const struct Sm64IqueDxLangEntry sLang_Chinese[] = {
 static const struct Sm64IqueDxLangEntry sLang_Czech[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "Nastavení sm64iquedx" },
+    { "ROM_MISSING", "ROM《神游马力欧》(iQue Super Mario 64) nebyl nalezen! Pro použití všech funkcí vložte baserom.cn.z64 do složky hry!" },
     { "FONT", "Čínské písmo (iQue)" },
     { "FONT_DESC", "Zapne čínské písmo z ROM iQue, takže nativní texty SM64, jako dialogy a názvy úrovní, lze vykreslit čínsky. Písmo má jen 1072 znaků, proto v čínských rom hacích často chybí znaky." },
     { "DJUI_FONT", "Čínské písmo (DJUI)" },
@@ -40,6 +42,7 @@ static const struct Sm64IqueDxLangEntry sLang_Czech[] = {
 static const struct Sm64IqueDxLangEntry sLang_Dutch[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "sm64iquedx-instellingen" },
+    { "ROM_MISSING", "《神游马力欧》(iQue Super Mario 64)-ROM niet gevonden! Plaats baserom.cn.z64 in de spelmap om alle functies te gebruiken!" },
     { "FONT", "Chinees lettertype (iQue)" },
     { "FONT_DESC", "Schakelt het Chinese lettertype uit de iQue-ROM in, zodat native SM64-teksten zoals dialogen en niveaunamen in het Chinees kunnen worden getekend. Het lettertype heeft maar 1072 glyphs, dus in Chinese romhacks ontbreken vaak tekens." },
     { "DJUI_FONT", "Chinees lettertype (DJUI)" },
@@ -57,6 +60,7 @@ static const struct Sm64IqueDxLangEntry sLang_Dutch[] = {
 static const struct Sm64IqueDxLangEntry sLang_English[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "sm64iquedx Settings" },
+    { "ROM_MISSING", "《神游马力欧》(iQue Super Mario 64) ROM not found! Place baserom.cn.z64 in the game folder to use all features!" },
     { "FONT", "Chinese Font (iQue)" },
     { "FONT_DESC", "Enables the Chinese font from the iQue ROM, so native SM64 text such as dialog and course names can be drawn in Chinese. The font has only 1072 glyphs, so Chinese rom hacks often show missing characters." },
     { "DJUI_FONT", "Chinese Font (DJUI)" },
@@ -74,6 +78,7 @@ static const struct Sm64IqueDxLangEntry sLang_English[] = {
 static const struct Sm64IqueDxLangEntry sLang_French[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "Paramètres sm64iquedx" },
+    { "ROM_MISSING", "ROM《神游马力欧》(iQue Super Mario 64) introuvable ! Placez baserom.cn.z64 dans le dossier du jeu pour utiliser toutes les fonctionnalités !" },
     { "FONT", "Police chinoise (iQue)" },
     { "FONT_DESC", "Active la police chinoise de la ROM iQue, pour que les textes natifs de SM64 (dialogues, noms de niveaux…) puissent s'afficher en chinois. La police iQue ne compte que 1072 glyphes, il manque donc souvent des caractères dans les romhacks chinois." },
     { "DJUI_FONT", "Police chinoise (DJUI)" },
@@ -91,6 +96,7 @@ static const struct Sm64IqueDxLangEntry sLang_French[] = {
 static const struct Sm64IqueDxLangEntry sLang_German[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "sm64iquedx-Einstellungen" },
+    { "ROM_MISSING", "ROM《神游马力欧》(iQue Super Mario 64) nicht gefunden! Legen Sie baserom.cn.z64 in den Spielordner, um alle Funktionen zu nutzen!" },
     { "FONT", "Chinesische Schrift (iQue)" },
     { "FONT_DESC", "Aktiviert die chinesische Schrift aus der iQue-ROM, damit native SM64-Texte wie Dialoge und Kursnamen auf Chinesisch dargestellt werden können. Die Schrift enthält nur 1072 Glyphen, daher fehlen bei chinesischen Rom-Hacks oft Zeichen." },
     { "DJUI_FONT", "Chinesische Schrift (DJUI)" },
@@ -108,6 +114,7 @@ static const struct Sm64IqueDxLangEntry sLang_German[] = {
 static const struct Sm64IqueDxLangEntry sLang_Italian[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "Impostazioni sm64iquedx" },
+    { "ROM_MISSING", "ROM《神游马力欧》(iQue Super Mario 64) non trovata! Metti baserom.cn.z64 nella cartella del gioco per usare tutte le funzioni!" },
     { "FONT", "Font cinese (iQue)" },
     { "FONT_DESC", "Attiva il font cinese della ROM iQue, così i testi nativi di SM64 come dialoghi e nomi dei corsi possono essere disegnati in cinese. Il font ha solo 1072 glifi, quindi nelle rom hack cinesi mancano spesso caratteri." },
     { "DJUI_FONT", "Font cinese (DJUI)" },
@@ -125,6 +132,7 @@ static const struct Sm64IqueDxLangEntry sLang_Italian[] = {
 static const struct Sm64IqueDxLangEntry sLang_Japanese[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "sm64iquedx 設定" },
+    { "ROM_MISSING", "『神游马力欧』(iQue Super Mario 64) の ROM が見つかりません！すべての機能を使うには baserom.cn.z64 をゲームフォルダに置いてください！" },
     { "FONT", "中国語フォント（iQue）" },
     { "FONT_DESC", "iQue ROM の中国語フォントを有効にし、セリフやコース名などの SM64 標準テキストを中国語で描画できるようにします。フォントは 1072 字のみのため、中国語の ROM ハックでは文字が欠けることがあります。" },
     { "DJUI_FONT", "中国語フォント（DJUI）" },
@@ -142,6 +150,7 @@ static const struct Sm64IqueDxLangEntry sLang_Japanese[] = {
 static const struct Sm64IqueDxLangEntry sLang_Polish[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "Ustawienia sm64iquedx" },
+    { "ROM_MISSING", "Nie znaleziono ROM《神游马力欧》(iQue Super Mario 64)! Umieść baserom.cn.z64 w folderze gry, aby korzystać z pełnej funkcjonalności!" },
     { "FONT", "Czcionka chińska (iQue)" },
     { "FONT_DESC", "Włącza chińską czcionkę z ROM-u iQue, dzięki czemu natywne teksty SM64, takie jak dialogi i nazwy poziomów, mogą być rysowane po chińsku. Czcionka ma tylko 1072 glify, więc w chińskich romhackach często brakuje znaków." },
     { "DJUI_FONT", "Czcionka chińska (DJUI)" },
@@ -159,6 +168,7 @@ static const struct Sm64IqueDxLangEntry sLang_Polish[] = {
 static const struct Sm64IqueDxLangEntry sLang_Portuguese[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "Configurações do sm64iquedx" },
+    { "ROM_MISSING", "ROM《神游马力欧》(iQue Super Mario 64) não encontrada! Coloque baserom.cn.z64 na pasta do jogo para usar todos os recursos!" },
     { "FONT", "Fonte chinesa (iQue)" },
     { "FONT_DESC", "Ativa a fonte chinesa da ROM do iQue, para que textos nativos do SM64, como diálogos e nomes de fases, possam ser desenhados em chinês. A fonte tem apenas 1072 glifos, por isso rom hacks chineses costumam mostrar caracteres faltando." },
     { "DJUI_FONT", "Fonte chinesa (DJUI)" },
@@ -176,6 +186,7 @@ static const struct Sm64IqueDxLangEntry sLang_Portuguese[] = {
 static const struct Sm64IqueDxLangEntry sLang_Russian[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "Настройки sm64iquedx" },
+    { "ROM_MISSING", "ROM《神游马力欧》(iQue Super Mario 64) не найден! Поместите baserom.cn.z64 в папку игры, чтобы использовать все функции!" },
     { "FONT", "Китайский шрифт (iQue)" },
     { "FONT_DESC", "Включает китайский шрифт из ROM iQue, чтобы штатные тексты SM64 — диалоги, названия уровней и другие — отображались по-китайски. В шрифте всего 1072 глифа, поэтому в китайских ромхаках часто не хватает символов." },
     { "DJUI_FONT", "Китайский шрифт (DJUI)" },
@@ -193,6 +204,7 @@ static const struct Sm64IqueDxLangEntry sLang_Russian[] = {
 static const struct Sm64IqueDxLangEntry sLang_Spanish[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "Ajustes de sm64iquedx" },
+    { "ROM_MISSING", "¡ROM de 《神游马力欧》(iQue Super Mario 64) no encontrada! Coloca baserom.cn.z64 en la carpeta del juego para usar todas las funciones!" },
     { "FONT", "Fuente china (iQue)" },
     { "FONT_DESC", "Activa la fuente china de la ROM de iQue para que los textos nativos de SM64, como los diálogos y los nombres de niveles, se puedan dibujar en chino. La fuente solo tiene 1072 glifos, así que en las romhacks chinas suelen faltar caracteres." },
     { "DJUI_FONT", "Fuente china (DJUI)" },
@@ -210,16 +222,16 @@ static const struct Sm64IqueDxLangEntry sLang_Spanish[] = {
 struct Sm64IqueDxLangTable { const char *name; const struct Sm64IqueDxLangEntry *entries; unsigned int count; };
 
 static const struct Sm64IqueDxLangTable sSm64IqueDxLangTables[] = {
-    { "Chinese", sLang_Chinese, 14u },
-    { "Czech", sLang_Czech, 14u },
-    { "Dutch", sLang_Dutch, 14u },
-    { "English", sLang_English, 14u },
-    { "French", sLang_French, 14u },
-    { "German", sLang_German, 14u },
-    { "Italian", sLang_Italian, 14u },
-    { "Japanese", sLang_Japanese, 14u },
-    { "Polish", sLang_Polish, 14u },
-    { "Portuguese", sLang_Portuguese, 14u },
-    { "Russian", sLang_Russian, 14u },
-    { "Spanish", sLang_Spanish, 14u },
+    { "Chinese", sLang_Chinese, 15u },
+    { "Czech", sLang_Czech, 15u },
+    { "Dutch", sLang_Dutch, 15u },
+    { "English", sLang_English, 15u },
+    { "French", sLang_French, 15u },
+    { "German", sLang_German, 15u },
+    { "Italian", sLang_Italian, 15u },
+    { "Japanese", sLang_Japanese, 15u },
+    { "Polish", sLang_Polish, 15u },
+    { "Portuguese", sLang_Portuguese, 15u },
+    { "Russian", sLang_Russian, 15u },
+    { "Spanish", sLang_Spanish, 15u },
 };

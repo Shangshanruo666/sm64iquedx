@@ -1427,7 +1427,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
          gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
          gSPDisplayList(gDisplayListHead++, dl_draw_triangle);
-@@ -2630,12 +3467,83 @@ void highlight_last_course_complete_stars(void) {
+@@ -2630,12 +3467,86 @@ void highlight_last_course_complete_stars(void) {
      gDialogLineNum = courseDone;
  }
  
@@ -1493,7 +1493,10 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
 +
  void print_hud_pause_colorful_str(void) {
 -    INGAME_TEXT_COPY(textPause, TEXT_PAUSE);
-+    INGAME_TEXT_COPY(textPause, TEXT_PAUSE, SM64IQUEDX_LABEL_PAUSE);
++    // 这个函数画的是彩色 HUD 标题：开「彩色中文标题」时走上面的 iQue 彩色字，
++    // 关闭时必须回到原版的彩色 "PAUSE"，不能用中文文本标签（那是普通字体，
++    // 而且原版 HUD LUT 画不了 UTF-8 中文字）。
++    INGAME_TEXT_COPY_MUTABLE(textPause, TEXT_PAUSE);
  
      gSPDisplayList(gDisplayListHead++, dl_rgba16_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
@@ -1512,7 +1515,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
      print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(
                           SCREEN_WIDTH / 2, textPause, 12.0f), 81, textPause);
-@@ -2651,7 +3559,7 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
+@@ -2651,7 +3562,7 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
  
      u8 str[COURSE_STAGES_COUNT * 2];
  
@@ -1521,7 +1524,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      u8 starFlags = save_file_get_star_flags(fileNum, courseNum);
      u16 starCount = save_file_get_course_star_count(fileNum, courseNum);
-@@ -2686,12 +3594,51 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
+@@ -2686,12 +3597,51 @@ void render_pause_castle_course_stars(s16 x, s16 y, s16 fileNum, s16 courseNum)
      print_generic_string(x + 14, y + 13, str);
  }
  
@@ -1574,7 +1577,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #endif
  
      u8 strVal[8];
-@@ -2725,12 +3672,15 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
+@@ -2725,12 +3675,15 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1596,7 +1599,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
      if (gDialogLineNum < COURSE_STAGES_COUNT) {
          render_pause_castle_course_stars(x, y, gCurrSaveFileNum - 1, gDialogLineNum);
-@@ -2744,23 +3694,126 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
+@@ -2744,23 +3697,126 @@ void render_pause_castle_main_strings(s16 x, s16 y) {
          print_generic_string(x - 17, y + 30, courseName);
  #endif
      } else {
@@ -1726,7 +1729,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #define INDEX_FLAGS (COURSE_COUNT + 1)
  #define INDEX_MIN (-1)
  #define INDEX_MAX (INDEX_FLAGS + 1)
-@@ -2785,11 +3838,27 @@ static u32 pause_castle_get_stars(s32 index) {
+@@ -2785,11 +3841,27 @@ static u32 pause_castle_get_stars(s32 index) {
      return 0;
  }
  
@@ -1756,7 +1759,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      }
  #endif
      print_generic_string(x - width / 2, y, courseName);
-@@ -2853,7 +3922,7 @@ static void render_pause_castle_course_stars_extended(s16 x, s16 y) {
+@@ -2853,7 +3925,7 @@ static void render_pause_castle_course_stars_extended(s16 x, s16 y) {
  
      // Render the 100 coins star next to the coin counter for main courses
      if (isMainCourse && (stars & 0x40)) {
@@ -1765,7 +1768,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          print_generic_string(x + 89, y - 5, textStar);
      }
  
-@@ -2894,18 +3963,29 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
+@@ -2894,18 +3966,29 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
      gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
      gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
  
@@ -1803,7 +1806,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          render_pause_castle_course_stars_extended(x + 20, y);
          print_generic_string(x + 54, y - 5, textCoin);
          int_to_str(save_file_get_course_coin_score(gCurrSaveFileNum - 1, gDialogLineNum), textCoinCount);
-@@ -2920,7 +4000,7 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
+@@ -2920,7 +4003,7 @@ void render_pause_castle_main_strings_extended(s16 x, s16 y) {
  
      // Castle stars (25)
      else if (gDialogLineNum == INDEX_CASTLE_STARS) {
@@ -1812,18 +1815,20 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          u8 textStarCount[8];
          render_pause_castle_course_name(courseName + 3, 160, y + 30);
          print_generic_string(x + 60, y + 13, textStar);
-@@ -3093,8 +4173,8 @@ void print_hud_course_complete_string(s8 str) {
+@@ -3093,8 +4176,10 @@ void print_hud_course_complete_string(s8 str) {
          { TEXT_HUD_CONGRATULATIONS_DE }
      };
  #else
 -    INGAME_TEXT_COPY(textHiScore, TEXT_HUD_HI_SCORE);
 -    INGAME_TEXT_COPY(textCongratulations, TEXT_HUD_CONGRATULATIONS);
-+    INGAME_TEXT_COPY(textHiScore, TEXT_HUD_HI_SCORE, SM64IQUEDX_LABEL_HUD_HI_SCORE);
-+    INGAME_TEXT_COPY(textCongratulations, TEXT_HUD_CONGRATULATIONS, SM64IQUEDX_LABEL_HUD_CONGRATULATIONS);
++    // 同 print_hud_pause_colorful_str()：这里是彩色 HUD 标题，中文标题关闭时
++    // 要用原版 ROM 里的 "HI SCORE" / "CONGRATULATIONS"。
++    INGAME_TEXT_COPY_MUTABLE(textHiScore, TEXT_HUD_HI_SCORE);
++    INGAME_TEXT_COPY_MUTABLE(textCongratulations, TEXT_HUD_CONGRATULATIONS);
  #endif
  
      u8 colorFade = sins(gDialogColorFadeTimer) * 50.0f + 200.0f;
-@@ -3103,6 +4183,12 @@ void print_hud_course_complete_string(s8 str) {
+@@ -3103,6 +4188,12 @@ void print_hud_course_complete_string(s8 str) {
      gDPSetEnvColor(gDisplayListHead++, colorFade, colorFade, colorFade, 255);
  
      if (str == HUD_PRINT_HISCORE) {
@@ -1836,7 +1841,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
          print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textHiScore[gInGameLanguage], 12.0f),
                    36, textHiScore[gInGameLanguage]);
-@@ -3110,6 +4196,12 @@ void print_hud_course_complete_string(s8 str) {
+@@ -3110,6 +4201,12 @@ void print_hud_course_complete_string(s8 str) {
          print_hud_lut_string(HUD_LUT_GLOBAL, TXT_HISCORE_X, TXT_HISCORE_Y, textHiScore);
  #endif
      } else { // HUD_PRINT_CONGRATULATIONS
@@ -1849,7 +1854,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #ifdef VERSION_EU
          print_hud_lut_string(HUD_LUT_GLOBAL, get_str_x_pos_from_center_scale(160, textCongratulations[gInGameLanguage], 12.0f),
                    67, textCongratulations[gInGameLanguage]);
-@@ -3210,9 +4302,9 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3210,9 +4307,9 @@ void render_course_complete_lvl_info_and_hud_str(void) {
      u8 textSymStar[] = { GLYPH_STAR, GLYPH_SPACE };
  #define textCourse gTextCourseArr[gInGameLanguage]
  #else
@@ -1862,7 +1867,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
      u8 textSymStar[] = { GLYPH_STAR, GLYPH_SPACE };
  #endif
      u8 *name;
-@@ -3224,6 +4316,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3224,6 +4321,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
          play_star_fanfare_and_flash_hud(1, 1 << (gLastCompletedStarNum - 1));
  
          name = (u8*) get_star_name_sm64(gLastCompletedCourseNum, gLastCompletedStarNum, 1);
@@ -1876,7 +1881,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  
          gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
          int_to_str(gLastCompletedCourseNum, strCourseNum);
-@@ -3236,6 +4335,17 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3236,6 +4340,17 @@ void render_course_complete_lvl_info_and_hud_str(void) {
          gSPDisplayList(gDisplayListHead++, dl_ia_text_end);
      } else if ((gLastCompletedCourseNum == COURSE_BITDW || gLastCompletedCourseNum == COURSE_BITFS) && gLastCollectedStarOrKey == 1) {
          name = (u8*) get_level_name_sm64(gLastCompletedCourseNum, gCurrLevelNum, gCurrAreaIndex, 1) + 3;
@@ -1894,7 +1899,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          gSPDisplayList(gDisplayListHead++, dl_ia_text_begin);
          gDPSetEnvColor(gDisplayListHead++, 0, 0, 0, gDialogTextAlpha);
  #ifdef VERSION_EU
-@@ -3257,6 +4367,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
+@@ -3257,6 +4372,13 @@ void render_course_complete_lvl_info_and_hud_str(void) {
          return;
      } else {
          name = (u8*) get_level_name_sm64(gLastCompletedCourseNum, gLastCompletedStarNum, gCurrAreaIndex, 1) + 3;
@@ -1908,7 +1913,7 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
          print_hud_course_complete_coins(118, 103);
          play_star_fanfare_and_flash_hud(1, 1 << (gLastCompletedStarNum - 1));
      }
-@@ -3336,10 +4453,10 @@ void render_save_confirmation(s16 x, s16 y, s8 *index, s16 sp6e)
+@@ -3336,10 +4458,10 @@ void render_save_confirmation(s16 x, s16 y, s8 *index, s16 sp6e)
  #define textContinueWithoutSave textContinueWithoutSaveArr[gInGameLanguage]
      s16 xOffset = get_str_x_pos_from_center(160, textContinueWithoutSaveArr[gInGameLanguage], 12.0f);
  #else

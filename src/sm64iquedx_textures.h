@@ -6,6 +6,11 @@
 // Applies or restores the iQue texture and gauge overlay.
 void sm64iquedx_textures_apply(bool active);
 
+// Maps a built-in texture pointer to its localised iQue copy while the
+// "Chinese textures" option is active; returns the input unchanged otherwise.
+// Called from gfx_pc.c whenever a texture is loaded.
+const u8 *sm64iquedx_textures_select(const u8 *texture);
+
 // Returns the gauge offset in texels; positive values move downward.
 s32 sm64iquedx_textures_gauge_dy(void);
 

@@ -1220,4 +1220,35 @@ define_builtin_tex_sm64iquedx(sSm64IqueDxHudDense[121], "sm64iquedx_hud_B3", "te
 define_builtin_tex_sm64iquedx(sSm64IqueDxHudDense[122], "sm64iquedx_hud_B4", "textures/sm64iquedx/hud_B4.rgba16.png", G_IM_FMT_RGBA, G_IM_SIZ_16b),
 define_builtin_tex_sm64iquedx(sSm64IqueDxHudDense[123], "sm64iquedx_hud_B5", "textures/sm64iquedx/hud_B5.rgba16.png", G_IM_FMT_RGBA, G_IM_SIZ_16b),
 
+// iQue localised textures (the iQue replacements for the vanilla
+// power-meter / course-board / title-screen textures). Only used while
+// the Chinese-textures option is on; the vanilla entries keep their own
+// slots for the English originals.
+
+#define define_builtin_tex_sm64iquedx_tex(_ptr, _name, _path, _w, _h) { \
+    .path = _path, \
+    .info = { \
+        .texture = _ptr, \
+        .name = _name, \
+        .width = _w, \
+        .height = _h, \
+        .format = G_IM_FMT_RGBA, \
+        .size = G_IM_SIZ_16b, \
+    } \
+}
+
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexPowerMeterLeftSide, "sm64iquedx_power_meter_left_side", "textures/sm64iquedx/power_meter_left_side.rgba16.png", 32, 64),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexPowerMeterRightSide, "sm64iquedx_power_meter_right_side", "textures/sm64iquedx/power_meter_right_side.rgba16.png", 32, 64),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexMenuCourseUpper, "sm64iquedx_menu_course_upper", "textures/sm64iquedx/menu_course_upper.rgba16.png", 64, 32),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexMenuCourseLower, "sm64iquedx_menu_course_lower", "textures/sm64iquedx/menu_course_lower.rgba16.png", 64, 32),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A0001C0, "sm64iquedx_title_texture_0A0001C0", "textures/sm64iquedx/title_texture_0A0001C0.rgba16.png", 80, 20),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A000E40, "sm64iquedx_title_texture_0A000E40", "textures/sm64iquedx/title_texture_0A000E40.rgba16.png", 80, 20),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A001AC0, "sm64iquedx_title_texture_0A001AC0", "textures/sm64iquedx/title_texture_0A001AC0.rgba16.png", 80, 20),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A002740, "sm64iquedx_title_texture_0A002740", "textures/sm64iquedx/title_texture_0A002740.rgba16.png", 80, 20),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A0033C0, "sm64iquedx_title_texture_0A0033C0", "textures/sm64iquedx/title_texture_0A0033C0.rgba16.png", 80, 20),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A004040, "sm64iquedx_title_texture_0A004040", "textures/sm64iquedx/title_texture_0A004040.rgba16.png", 80, 20),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A004CC0, "sm64iquedx_title_texture_0A004CC0", "textures/sm64iquedx/title_texture_0A004CC0.rgba16.png", 80, 20),
+define_builtin_tex_sm64iquedx_tex(sSm64IqueDxTexTitle0A005940, "sm64iquedx_title_texture_0A005940", "textures/sm64iquedx/title_texture_0A005940.rgba16.png", 80, 20),
+
+#undef define_builtin_tex_sm64iquedx_tex
 #undef define_builtin_tex_sm64iquedx

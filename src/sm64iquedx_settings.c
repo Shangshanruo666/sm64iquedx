@@ -5,6 +5,7 @@
 
 #include "sm64iquedx.h"
 #include "sm64iquedx_lang.h"
+#include "sm64iquedx_rom.h"
 #include "pc/configfile.h"
 #include "pc/djui/djui.h"
 #include "pc/djui/djui_button.h"
@@ -25,6 +26,7 @@ static struct DjuiCheckbox *sRows[SM64IQUEDX_FEATURE_COUNT];
 static struct DjuiThreePanel *sDetailPanel = NULL;
 static struct DjuiText *sDetailTitle = NULL;
 static struct DjuiText *sDetailText = NULL;
+static struct DjuiText *sRomWarning = NULL;
 
 static void sm64iquedx_settings_detail_create(void) {
     struct DjuiThreePanel *panel = djui_three_panel_create(&gDjuiRoot->base, 64, 800, 0);
@@ -94,6 +96,10 @@ static void sm64iquedx_settings_refresh(void) {
             djui_base_set_visible(&sRows[i]->rectValue->base, *sm64iquedx_feature_flag(feature));
         }
     }
+    // feature_available() 可能刚刚补读了 ROM，提示要按最新状态显示。
+    if (sRomWarning != NULL) {
+        djui_base_set_visible(&sRomWarning->base, !sm64iquedx_rom_ready());
+    }
 }
 
 static void sm64iquedx_settings_row_changed(struct DjuiBase *caller) {
@@ -111,6 +117,7 @@ static void sm64iquedx_settings_destroy(UNUSED struct DjuiBase *base) {
     }
     sDetailTitle = NULL;
     sDetailText = NULL;
+    sRomWarning = NULL;
 
     for (int i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) { sRows[i] = NULL; }
 }
@@ -121,6 +128,7 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
     struct DjuiPanel *active;
     char title[64];
     char label[64];
+    char warning[256];
     int i;
 
     sm64iquedx_settings_detail_create();
@@ -129,6 +137,19 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
     sm64iquedx_lang_copy(title, sizeof(title), "TITLE");
     panel = djui_panel_menu_create(title, true);
     body = djui_three_panel_get_body(panel);
+
+    // 没有神游 ROM 时神游那几项都用不了，顶部用黄色提示告诉玩家该放什么文件。
+    sRomWarning = djui_text_create(body, "");
+    if (sRomWarning != NULL) {
+        sm64iquedx_lang_copy(warning, sizeof(warning), "ROM_MISSING");
+        djui_text_set_text(sRomWarning, warning);
+        djui_base_set_size_type(&sRomWarning->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+        djui_base_set_size(&sRomWarning->base, 1.0f, 48);
+        djui_base_set_color(&sRomWarning->base, 255, 220, 0, 255);
+        djui_text_set_alignment(sRomWarning, DJUI_HALIGN_CENTER, DJUI_VALIGN_CENTER);
+        djui_text_set_drop_shadow(sRomWarning, 64, 64, 64, 100);
+        djui_base_set_visible(&sRomWarning->base, !sm64iquedx_rom_ready());
+    }
 
     for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
         struct DjuiCheckbox *row;

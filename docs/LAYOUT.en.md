@@ -122,6 +122,18 @@ Implementation: `sm64iquedx_font.c` gives `sSm64IqueDxGlyphIA8` and
 the code ranges or counts ever change, rerun the generator — the patches stay
 as they are.
 
+In addition, the 12 iQue localised textures (power-meter halves, course-board
+halves, 8 title-screen frames) each have their own slot: paths
+`textures/sm64iquedx/<name>.rgba16.png`, node names `sm64iquedx_<name>`, e.g.
+`textures/sm64iquedx/power_meter_left_side.rgba16.png`. They are module buffers
+(`sSm64IqueDxTex*`) and therefore distinct texture pointers from the vanilla
+textures (`actors/power_meter/...`, etc.). While "Chinese textures" is on,
+patch 27 hooks `gfx_pc.c`'s texture load and calls `sm64iquedx_textures_select()`
+to swap the vanilla pointer for the module buffer; when the option is off the
+vanilla pointer stays in use. So the English icons (and their DynOS overrides)
+display normally when off, and an HD pack can supply HD art for the Chinese
+variant separately.
+
 ## Patches
 
 Patch names follow `djui_modern`:
@@ -129,7 +141,8 @@ Patch names follow `djui_modern`:
 ```text
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
-patches/27-Android.mk.android.patch
+patches/27-gfx_pc.c.patch
+patches/28-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -432,7 +445,7 @@ python <this repository>/tools/make_patches.py   --upstream <clean upstream base
 `Android.mk` only exists on the Android branch, while the patch set has to
 cover both platforms, so the workspace also holds an edited `Android.mk` (the
 Android baseline plus the module source directory). That is what lets the
-generator produce `27-Android.mk.android.patch`.
+generator produce `28-Android.mk.android.patch`.
 
 The workspace does not need to be version controlled and can live anywhere.
 Delete it once the patches are published; the shipped form of the upstream
