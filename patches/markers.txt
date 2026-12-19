@@ -3,9 +3,9 @@
 # 「标记」出现于目标文件 ⇒ 该补丁已经应用过；安装脚本据此保证幂等。
 # 模式 djui_modern 的补丁只用于装过 djui_modern 的目标树，替代同名的普通补丁。
 01-Makefile.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|desktop|normal
-01-Makefile.djui_modern.patch|Makefile|# iQue (Chinese) text pack module|desktop|djui_modern
+01-Makefile.djui_modern.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|desktop|djui_modern
 01-Makefile.android.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|normal
-01-Makefile.android.djui_modern.patch|Makefile|# iQue (Chinese) text pack module|android|djui_modern
+01-Makefile.android.djui_modern.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|djui_modern
 02-pc_main.c.patch|src/pc/pc_main.c|#include "pc/djui/djui_panel_confirm.h"|desktop|normal
 02-pc_main.c.android.patch|src/pc/pc_main.c|#include "pc/djui/djui_panel_confirm.h"|android|normal
 03-rom_assets.c.patch|src/pc/rom_assets.c|#include "pc/configfile.h"|any|normal
@@ -37,4 +37,4 @@
 26-dynos_mgr_builtin_tex.cpp.patch|data/dynos_mgr_builtin_tex.cpp|// iQue (Chinese) glyph tiles: 1072 CJK glyphs and 124 coloured HUD cells.|desktop|normal
 26-dynos_mgr_builtin_tex.cpp.android.patch|data/dynos_mgr_builtin_tex.cpp|// iQue (Chinese) glyph tiles: 1072 CJK glyphs and 124 coloured HUD cells.|android|normal
 27-Android.mk.android.patch|Android.mk|src/pc/sm64iquedx|android|normal
-27-Android.mk.android.djui_modern.patch|Android.mk|# iQue (Chinese) text pack module|android|djui_modern
+27-Android.mk.android.djui_modern.patch|Android.mk|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|djui_modern
