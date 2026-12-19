@@ -34,29 +34,26 @@ extern u8 title_texture_0A005940[];
 // Gauge vertices moved by iQue.
 extern Vtx vertex_power_meter_health_segments[];
 
-// Gauge wedges are matched by identity when adjusting HUD quads.
-extern u8 texture_power_meter_one_segments[];
-extern u8 texture_power_meter_two_segments[];
-extern u8 texture_power_meter_three_segments[];
-extern u8 texture_power_meter_four_segments[];
-extern u8 texture_power_meter_five_segments[];
-extern u8 texture_power_meter_six_segments[];
-extern u8 texture_power_meter_seven_segments[];
-extern u8 texture_power_meter_full[];
-
 // Socket halves stay fixed; only the wedge inside them moves.
-static u8 *const sGaugeTextures[] = {
-    texture_power_meter_one_segments,
-    texture_power_meter_two_segments,
-    texture_power_meter_three_segments,
-    texture_power_meter_four_segments,
-    texture_power_meter_five_segments,
-    texture_power_meter_six_segments,
-    texture_power_meter_seven_segments,
-    texture_power_meter_full,
+// The eight gauge wedges, by DynOS name. Lua mods obtain the textures through
+// get_texture_info(), which hands out DynOS nodes instead of the vanilla
+// arrays, so identity alone is not enough to recognise them.
+static const char *const sGaugeTextureNames[] = {
+    "texture_power_meter_one_segments",
+    "texture_power_meter_two_segments",
+    "texture_power_meter_three_segments",
+    "texture_power_meter_four_segments",
+    "texture_power_meter_five_segments",
+    "texture_power_meter_six_segments",
+    "texture_power_meter_seven_segments",
+    "texture_power_meter_full",
 };
 
-#define sm64iquedx_GAUGE_TEXTURE_COUNT ((u32)(sizeof(sGaugeTextures) / sizeof(sGaugeTextures[0])))
+#define sm64iquedx_GAUGE_TEXTURE_COUNT ((u32)(sizeof(sGaugeTextureNames) / sizeof(sGaugeTextureNames[0])))
+
+// DynOS lookups used to recognise HD pack textures and their sizes.
+bool dynos_texture_get(const char* textureName, struct TextureInfo* outTextureInfo);
+bool dynos_texture_get_from_data(const Texture *tex, struct TextureInfo* outTextureInfo);
 
 struct Sm64IqueDxTextureSlot {
     u8 *target;          // the vanilla array rom_assets_load() filled
@@ -133,19 +130,100 @@ s32 sm64iquedx_textures_gauge_dy(void) {
     return (s32) (sSm64IqueDxPowMeterGaugeY_us[0] - vertex_power_meter_health_segments[0].v.ob[1]);
 }
 
-f32 sm64iquedx_textures_gauge_texture_dy(const void *texture, f32 texelScale) {
+// Returns the width, in texels, of the grid `texelScale` was measured against
+// when `texture` is one of the gauge wedges.
+//
+// Callers reach the wedges through two kinds of pointers:
+//   * the vanilla 32x32 array -- native C HUD code, and a Lua texture table
+//     before smlua_to_texture_info resolves it. Measured in vanilla texels.
+//   * a DynOS pack's decoded pixel buffer -- what smlua_to_texture_info hands
+//     to the renderer once a HD pack overrides the wedge (the Reloaded upscale
+//     is 512x512). Measured in the HD image's own texels.
+// Both must match, and each needs a different texel-to-pixel factor.
+static bool sm64iquedx_textures_gauge_wedge_width(const void *texture, f32 *texelWidth) {
     u32 i;
 
-    if (!sGaugeCaptured || texture == NULL) { return 0.0f; }
-
     for (i = 0; i < sm64iquedx_GAUGE_TEXTURE_COUNT; i++) {
-        if (texture == (const void *) sGaugeTextures[i]) {
-            // Convert texel offset to HUD pixels.
-            return (f32) sm64iquedx_textures_gauge_dy() * texelScale;
+        struct TextureInfo info, resolved;
+
+        if (!dynos_texture_get(sGaugeTextureNames[i], &info)) { continue; }
+        if (texture == (const void *) info.texture) {
+            *texelWidth = 32.0f;
+            return true;
+        }
+        if (info.texture == NULL) { continue; }
+        if (!dynos_texture_get_from_data(info.texture, &resolved)) { continue; }
+        if (texture == (const void *) resolved.texture) {
+            *texelWidth = (f32) resolved.width;
+            return true;
         }
     }
 
-    return 0.0f;
+    return false;
+}
+
+// True when the power-meter shell on screen uses the iQue artwork, whose
+// gauge socket sits four texels lower than the US one:
+//   * the ROM-localised textures are applied (gauge vertex offset non-zero), or
+//   * a DynOS pack replaced the 32x64 shell halves with the iQue HD redraw.
+//
+// The second case cannot be told from the size alone: the US Render96 redraw
+// is also 256x512 and its socket sits at the US height. What does differ is
+// where the shell sits in its cell (iQue keeps its bottom edge around 85% of
+// the height, US redraws around 79%), so measure that once per pixel buffer.
+static bool sHdShellChecked = false;
+static const void *sHdShellPixels = NULL;
+static bool sHdShellIsIque = false;
+
+static bool sm64iquedx_textures_hd_shell_is_ique(void) {
+    struct TextureInfo info, resolved;
+    const u8 *pixels;
+    u32 width, height, bottom, y, x;
+
+    if (!dynos_texture_get("texture_power_meter_left_side", &info)) { return false; }
+    if (info.width <= 32 && info.height <= 64) { return false; } // vanilla 32x64
+    if (info.texture == NULL) { return false; }
+    if (!dynos_texture_get_from_data(info.texture, &resolved)) { return false; }
+    if (resolved.format != G_IM_FMT_RGBA || resolved.size != G_IM_SIZ_32b) { return false; }
+    pixels = (const u8 *) resolved.texture;
+    if (pixels == NULL || resolved.width == 0 || resolved.height == 0) { return false; }
+
+    if (!sHdShellChecked || sHdShellPixels != (const void *) pixels) {
+        width = resolved.width;
+        height = resolved.height;
+        bottom = 0;
+        for (y = height; y > 0 && bottom == 0; y--) {
+            for (x = 0; x < width; x++) {
+                if (pixels[((y - 1) * width + x) * 4 + 3] > 128) {
+                    bottom = y;
+                    break;
+                }
+            }
+        }
+        sHdShellIsIque = bottom * 100 >= height * 82;
+        sHdShellPixels = (const void *) pixels;
+        sHdShellChecked = true;
+    }
+
+    return sHdShellIsIque;
+}
+
+static bool sm64iquedx_textures_gauge_shell_is_ique(void) {
+    if (sGaugeCaptured && sm64iquedx_textures_gauge_dy() != 0) { return true; }
+    return sm64iquedx_textures_hd_shell_is_ique();
+}
+
+f32 sm64iquedx_textures_gauge_texture_dy(const void *texture, f32 texelScale) {
+    f32 texelWidth;
+    s32 dy;
+
+    if (!sGaugeCaptured || texture == NULL) { return 0.0f; }
+    if (!sm64iquedx_textures_gauge_shell_is_ique()) { return 0.0f; }
+    if (!sm64iquedx_textures_gauge_wedge_width(texture, &texelWidth)) { return 0.0f; }
+
+    // Four vanilla texels, in the caller's texel grid, then in HUD pixels.
+    dy = (s32) sSm64IqueDxPowMeterGaugeY_us[0] - (s32) sSm64IqueDxPowMeterGaugeY_cn[0];
+    return (f32) dy * (texelWidth / 32.0f) * texelScale;
 }
 
 void sm64iquedx_textures_apply(bool active) {
