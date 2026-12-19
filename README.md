@@ -4,7 +4,7 @@
 
 # sm64-iQueDeluxe
 
-**适用于 Super Mario 64 Co-op Deluxe 的《神游马力欧64》ROM 汉化资源兼容补丁**
+**适用于 Super Mario 64 Co-op Deluxe 的《神游马力欧64》ROM 汉化资源兼容模块**
 
 <img src="./screenshot/title.png" width="800"/>   
 
@@ -21,7 +21,7 @@
 
 ## 简介
 
-这是一个用于在 Super Mario 64 Co-op Deluxe 下使用《神游马力欧64》汉化资源的补丁，  
+这是一个用于在 Super Mario 64 Co-op Deluxe 下使用《神游马力欧64》汉化资源的模块  
 旨在将《神游马力欧64》的汉化一比一搬进 sm64coopdx。  
 彻底解决妈妈再也不怕我看不懂原版的马力欧64剧情啦aaa
 
@@ -50,7 +50,7 @@
 - 支持汉化 Romhacks 模组的对话框（因上）
 - 标题画面汉化支持，使用 [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) 显示标题画面（**注意你可能会遇到纹理花屏渲染问题，详见 [#1](https://github.com/toad114514/sm64iquedx/issues/1)**）
 - 可与 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 模块共存（**必须搭配汉化上游**，目前 djui_modern 还没有支持原版 Coopdx）
-- 支持 DynOS 高清纹理包覆盖神游 1072 个 CJK 字模与 124 个彩色 HUD 字形（`textures/sm64iquedx/...`）
+- 支持 DynOS 字模覆盖（`textures/sm64iquedx/...`）[对应兼容的 SM64-Reloaded 高清纹理包](https://github.com/Toad114514/SM64-Reloaded)
 - 热切换，切换神游资源无需重启
 - 桌面 / 安卓 多平台支持
 - 支持生成特定系统的软件包
@@ -65,7 +65,7 @@ sh install.sh
 # 根据你的需要脚本会补全依赖，克隆上游，然后打补丁编译，最后出包
 ```
 
-默认会先询问一下你的需求，也可加入参数来快速编译
+默认进入可交互终端询问需求，也可加入参数来快速编译
 
 ```bash
 sh install.sh -y                             # 桌面 + 汉化上游 + 编译，不出包
@@ -79,8 +79,7 @@ sh install.sh --help                         # 更多参数欢迎 help 查询 ee
 
 ## 从 Arch User Repo 构建（目前不可用）
 
-**（对不起最近AUR还是不给开放注册加上作者没账户所以不可用，我目前也没打算向 aur-general 提交发布请求）**
-
+**（对不起最近AUR还是不给开放注册加上作者没账户所以不可用，我目前也没打算向 aur-general 提交发布请求）** *那你写这个干什么用（大嘘）*
 ```bash
 yay -S sm64iquedx-git
 ```
@@ -101,7 +100,7 @@ make -j"$(nproc)"                              # 编译
 ```
 
 给 Android 树打补丁用 `--android`  
-装过 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 的树加 `--djui_modern`，（**必须**用汉化上游）  
+装过 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 的树加 `--djui_modern`（**必须**用汉化上游）  
 补丁脚本还有 `--dry-run`（只检查不写盘）、`--revert`（回滚），完整列表见 `sh src/pc/sm64iquedx/tools/patch.sh --help`
 
 最后可以选择是否打包（或者 `install.sh -p`）：
