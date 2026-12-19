@@ -4,7 +4,7 @@
 
 # sm64-iQueDeluxe
 
-**适用于 Super Mario 64 Co-op Deluxe 的《神游马力欧64》ROM 汉化资源兼容补丁**
+**适用于 Super Mario 64 Co-op Deluxe 的《神游马力欧64》ROM 汉化资源兼容模块**
 
 <img src="./screenshot/title.png" width="800"/>   
 
@@ -21,7 +21,7 @@
 
 ## 简介
 
-这是一个用于在 Super Mario 64 Co-op Deluxe 下使用《神游马力欧64》汉化资源的补丁，  
+这是一个用于在 Super Mario 64 Co-op Deluxe 下使用《神游马力欧64》汉化资源的模块  
 旨在将《神游马力欧64》的汉化一比一搬进 sm64coopdx。  
 彻底解决妈妈再也不怕我看不懂原版的马力欧64剧情啦aaa
 
@@ -100,7 +100,7 @@ make -j"$(nproc)"                              # 编译
 ```
 
 给 Android 树打补丁用 `--android`  
-装过 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 的树加 `--djui_modern`，（**必须**用汉化上游）  
+装过 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 的树加 `--djui_modern`（**必须**用汉化上游）  
 补丁脚本还有 `--dry-run`（只检查不写盘）、`--revert`（回滚），完整列表见 `sh src/pc/sm64iquedx/tools/patch.sh --help`
 
 最后可以选择是否打包（或者 `install.sh -p`）：
