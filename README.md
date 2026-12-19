@@ -4,7 +4,7 @@
 
 # sm64-iQueDeluxe
 
-**适用于 Super Mario 64 Co-op Deluxe 的《神游马力欧64》ROM 汉化资源兼容补丁**
+**适用于 Super Mario 64 Co-op Deluxe 的《神游马力欧64》ROM 汉化资源兼容模块**
 
 <img src="./screenshot/title.png" width="800"/>   
 
@@ -21,7 +21,7 @@
 
 ## 简介
 
-这是一个用于在 Super Mario 64 Co-op Deluxe 下使用《神游马力欧64》汉化资源的补丁，  
+这是一个用于在 Super Mario 64 Co-op Deluxe 下使用《神游马力欧64》汉化资源的模块  
 旨在将《神游马力欧64》的汉化一比一搬进 sm64coopdx。  
 彻底解决妈妈再也不怕我看不懂原版的马力欧64剧情啦aaa
 
@@ -64,7 +64,7 @@ sh install.sh
 # 根据你的需要脚本会补全依赖，克隆上游，然后打补丁编译，最后出包
 ```
 
-默认会先询问一下你的需求，也可加入参数来快速编译
+默认进入可交互终端询问需求，也可加入参数来快速编译
 
 ```bash
 sh install.sh -y                             # 桌面 + 汉化上游 + 编译，不出包
