@@ -217,11 +217,11 @@ It shallow-fetches the four targets (vanilla, Chinese, Android vanilla, Android
 Chinese) at the pinned commits, copies this module into
 `src/pc/sm64iquedx`, runs `tools/patch.sh --dry-run --strict`, and then asserts that
 the number of patches actually checked equals what `markers.txt` declares for
-that platform (26 desktop, 27 Android). All of those assertions matter: with only
+that platform (27 desktop, 28 Android). All of those assertions matter: with only
 the exit code, a wrong path that checks nothing at all would still look green;
 without `--strict`, `patch --fuzz=2` swallows one or two lines of context drift —
 replacing a context line in one patch with text that does not exist upstream still
-yielded a green 27/27 in relaxed mode.
+yielded a green 28/28 in relaxed mode.
 
 GitHub refuses to fetch a bare sha, so the script falls back to a shallow fetch
 of the default branch and `--deepen`s until the pinned commit becomes reachable;
