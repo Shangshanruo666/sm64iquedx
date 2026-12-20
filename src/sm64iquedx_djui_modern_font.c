@@ -6,6 +6,7 @@
 #include <stdbool.h>
 
 #include "types.h"
+#include "sm64iquedx.h"
 #include "sm64iquedx_djui_modern_font.h"
 
 #if defined(__has_include)
@@ -33,7 +34,11 @@ u32 sm64iquedx_djui_modern_font_cp_for_code(u16 code) {
 }
 
 bool sm64iquedx_djui_modern_font_render_char(u16 code) {
-    if (code < SM64IQUEDX_DJUI_MODERN_FONT_CODE_BASE || !djui_modern_iquedx_available()) {
+    // 只有文本字库（djui_modern）真正生效时才画：DJUI 中文字库也在用 0x1000
+    // 起的码段，不做这个判断会把 Unifont 码当成 djui_modern 的格号画成乱码。
+    if (!gSm64IqueDxDjuiModernFontActive
+        || code < SM64IQUEDX_DJUI_MODERN_FONT_CODE_BASE
+        || !djui_modern_iquedx_available()) {
         return false;
     }
     djui_modern_iquedx_render_char(code);
@@ -41,7 +46,9 @@ bool sm64iquedx_djui_modern_font_render_char(u16 code) {
 }
 
 bool sm64iquedx_djui_modern_font_render_rect(u16 code, s32 x, s32 y, s32 cell) {
-    if (code < SM64IQUEDX_DJUI_MODERN_FONT_CODE_BASE || cell <= 0
+    if (!gSm64IqueDxDjuiModernFontActive
+        || code < SM64IQUEDX_DJUI_MODERN_FONT_CODE_BASE
+        || cell <= 0
         || !djui_modern_iquedx_available()) {
         return false;
     }
