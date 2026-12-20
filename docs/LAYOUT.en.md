@@ -28,6 +28,8 @@ turns up undefined at link time.
 | `sm64iquedx_dynos_tex.h` | glyph array declarations included by `data/dynos_mgr_builtin_externs.h` |
 | `sm64iquedx_unifont.c` | DJUI Chinese font, reads the upstream atlas at runtime |
 | `sm64iquedx_unifont.h` | DJUI Chinese font interface |
+| `sm64iquedx_djui_modern_font.c` | djui_modern vector font, forwards to its interface font |
+| `sm64iquedx_djui_modern_font.h` | djui_modern vector font interface |
 | `sm64iquedx_rom.c` | iQue ROM resource parsing |
 | `sm64iquedx_rom_finder.cpp` | ROM lookup and MD5 validation |
 | `sm64iquedx_unicode.c` | UTF-8 and engine text conversion |
@@ -47,14 +49,15 @@ turns up undefined at link time.
 
 ## Fonts versus the ROM
 
-The two font switches decide *which atlas is used to draw a glyph*, not *where
-the text comes from*. That distinction decides what happens without an iQue ROM,
-so get it straight before touching the code:
+The three font switches decide *which atlas or font is used to draw a glyph*, not
+*where the text comes from*. That distinction decides what happens without an iQue
+ROM, so get it straight before touching the code:
 
 | Switch | Glyph source | Needs ROM |
 | --- | --- | --- |
 | Chinese font (iQue) | glyphs inside the ROM | yes |
 | Chinese font (DJUI) | the Unifont atlas bundled by upstream (Chinese upstream only) | no |
+| Text font (djui_modern) | the djui_modern vector font (only when djui_modern is installed) | no |
 | Chinese text (iQue) | — | **yes** |
 | Chinese textures (iQue) | textures inside the ROM | yes |
 | Coloured Chinese title (iQue) | assets inside the ROM | yes |
@@ -73,12 +76,18 @@ Three implementation facts:
    probes for `pc/djui/cn_glyphs.h` with `__has_include`; on the vanilla upstream
    it resolves to unavailable, the switch is greyed out in the settings panel and
    the start-up validation in `sm64iquedx_config.c` clears it.
-3. The two atlases use different code ranges (Unifont starts at
-   `SM64IQUEDX_UNIFONT_CODE_BASE`) and a single `gSm64IqueDxDjuiFontActive`
-   branch in `sm64iquedx_unicode_to_code()` decides the glyph source for
-   everything; the two font switches are mutually exclusive in
-   `sm64iquedx_features_commit()`. So a sentence can never mix both fonts — the
-   cost is that the choice is per string, with no per-character fallback.
+3. The djui_modern vector font is forwarded by `sm64iquedx_djui_modern_font.c`
+   to its interface font (`pc/djui_modern/djui_modern_iquedx.h`). Without
+   djui_modern that module compiles down to stubs, availability returns false,
+   the switch is greyed out in the settings panel and the start-up validation
+   clears it.
+4. The three fonts use different code ranges (both DJUI fonts start at `0x1000`
+   with their own internal numbering); `sm64iquedx_unicode_to_code()` picks the
+   glyph source for everything through `gSm64IqueDxDjuiFontActive` /
+   `gSm64IqueDxDjuiModernFontActive`, and `sm64iquedx_features_commit()` makes
+   the three font switches mutually exclusive. So a sentence can never mix two
+   fonts — the cost is that the choice is per string, with no per-character
+   fallback.
 
 ## HD glyph overrides through DynOS
 
@@ -113,6 +122,18 @@ Implementation: `sm64iquedx_font.c` gives `sSm64IqueDxGlyphIA8` and
 the code ranges or counts ever change, rerun the generator — the patches stay
 as they are.
 
+In addition, the 12 iQue localised textures (power-meter halves, course-board
+halves, 8 title-screen frames) each have their own slot: paths
+`textures/sm64iquedx/<name>.rgba16.png`, node names `sm64iquedx_<name>`, e.g.
+`textures/sm64iquedx/power_meter_left_side.rgba16.png`. They are module buffers
+(`sSm64IqueDxTex*`) and therefore distinct texture pointers from the vanilla
+textures (`actors/power_meter/...`, etc.). While "Chinese textures" is on,
+patch 27 hooks `gfx_pc.c`'s texture load and calls `sm64iquedx_textures_select()`
+to swap the vanilla pointer for the module buffer; when the option is off the
+vanilla pointer stays in use. So the English icons (and their DynOS overrides)
+display normally when off, and an HD pack can supply HD art for the Chinese
+variant separately.
+
 ## Patches
 
 Patch names follow `djui_modern`:
@@ -120,7 +141,8 @@ Patch names follow `djui_modern`:
 ```text
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
-patches/27-Android.mk.android.patch
+patches/27-gfx_pc.c.patch
+patches/28-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -195,11 +217,11 @@ It shallow-fetches the four targets (vanilla, Chinese, Android vanilla, Android
 Chinese) at the pinned commits, copies this module into
 `src/pc/sm64iquedx`, runs `tools/patch.sh --dry-run --strict`, and then asserts that
 the number of patches actually checked equals what `markers.txt` declares for
-that platform (26 desktop, 27 Android). All of those assertions matter: with only
+that platform (27 desktop, 28 Android). All of those assertions matter: with only
 the exit code, a wrong path that checks nothing at all would still look green;
 without `--strict`, `patch --fuzz=2` swallows one or two lines of context drift —
 replacing a context line in one patch with text that does not exist upstream still
-yielded a green 27/27 in relaxed mode.
+yielded a green 28/28 in relaxed mode.
 
 GitHub refuses to fetch a bare sha, so the script falls back to a shallow fetch
 of the default branch and `--deepen`s until the pinned commit becomes reachable;
@@ -423,7 +445,7 @@ python <this repository>/tools/make_patches.py   --upstream <clean upstream base
 `Android.mk` only exists on the Android branch, while the patch set has to
 cover both platforms, so the workspace also holds an edited `Android.mk` (the
 Android baseline plus the module source directory). That is what lets the
-generator produce `27-Android.mk.android.patch`.
+generator produce `28-Android.mk.android.patch`.
 
 The workspace does not need to be version controlled and can live anywhere.
 Delete it once the patches are published; the shipped form of the upstream

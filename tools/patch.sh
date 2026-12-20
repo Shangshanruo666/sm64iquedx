@@ -196,7 +196,11 @@ apply_one() {
 # 会造成重复应用。
 marker_field() {   # $1=补丁名  $2=字段号（2=目标文件 3=标记 4=平台 5=模式）
     [ -f "$MARKERS" ] || return 0
-    awk -F'|' -v n="$1" -v f="$2" '$1 == n { print $f; exit }' "$MARKERS"
+    # gsub 去掉 CRLF 检出的 \r：否则字段 5 带 \r，djui_modern 模式判定会失效。
+    awk -F'|' -v n="$1" -v f="$2" '{
+        gsub(/\r/, "")
+        if ($1 == n) { print $f; exit }
+    }' "$MARKERS"
 }
 
 CHANGED=0; SKIPPED=0; FAILED=0; FAILED_LIST=""

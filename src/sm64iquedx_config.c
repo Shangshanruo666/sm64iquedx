@@ -8,6 +8,7 @@
 
 #include "sm64iquedx.h"
 #include "sm64iquedx_config.h"
+#include "sm64iquedx_djui_modern_font.h"
 #include "sm64iquedx_unifont.h"
 #include "pc/debuglog.h"
 #include "pc/fs/fs.h"
@@ -17,11 +18,11 @@
 #define SM64IQUEDX_CFG_TEXT_MAX 4096
 
 // 各项开关的取值，顺序与 enum Sm64IqueDxFeature 一致。
-// 两套字库互斥，神游字库默认打开，DJUI 字库默认关闭。
-static bool sFlags[SM64IQUEDX_FEATURE_COUNT] = { true, false, true, true, true };
+// 三套字库互斥，神游字库默认打开，两套 DJUI 字库默认关闭。
+static bool sFlags[SM64IQUEDX_FEATURE_COUNT] = { true, false, false, true, true, true };
 
 static const char *const kKeys[SM64IQUEDX_FEATURE_COUNT] = {
-    "font", "djui_font", "text", "textures", "titles",
+    "font", "djui_font", "djui_modern_font", "text", "textures", "titles",
 };
 
 static const char kDefaultText[] =
@@ -31,14 +32,16 @@ static const char kDefaultText[] =
 "# 删除本文件后，下次启动会重新生成；取值只接受 true 与 false。\n"
 "#\n"
 "# 神游那几项来自神游 ROM（识别后复制为用户目录下的 baserom.cn.z64），\n"
-"# 找不到 ROM 时自动关闭；DJUI 字库用上游打包的中文图集，不需要 ROM。\n"
-"# 两套中文字库只能开一个；中文文本需要有一套中文字库才能显示。\n"
+"# 找不到 ROM 时自动关闭；DJUI 字库用上游打包的中文图集，djui_modern 字库\n"
+"# 用它的矢量字体，都不需要 ROM。\n"
+"# 三套中文字库只能开一个；中文文本需要有一套中文字库才能显示。\n"
 "\n"
-"font      = true   # 中文字库（神游）\n"
-"djui_font = false  # 中文字库（DJUI）\n"
-"text      = true   # 中文文本（神游）\n"
-"textures  = true   # 中文纹理（神游）\n"
-"titles    = true   # 彩色中文标题（神游）\n";
+"font             = true   # 中文字库（神游）\n"
+"djui_font        = false  # 中文字库（DJUI）\n"
+"djui_modern_font = false  # 文本字库（djui_modern）\n"
+"text             = true   # 中文文本（神游）\n"
+"textures         = true   # 中文纹理（神游）\n"
+"titles           = true   # 彩色中文标题（神游）\n";
 
 static const char *sm64iquedx_config_path(void) {
     static char sPath[512];
@@ -240,16 +243,23 @@ bool sm64iquedx_config_sanitize(bool romPresent) {
     bool changed = false;
     int i;
 
-    // 原版上游没有 DJUI 中文字库的图集，配置里残留的这一项要关掉。
+    // 上游能力不够的字库在配置里残留时关掉：原版上游没有 DJUI 的 Unifont
+    // 图集，没装 djui_modern 的构建也没有它的矢量字体。
     if (!sm64iquedx_unifont_available() && sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]) {
         sFlags[SM64IQUEDX_FEATURE_DJUI_FONT] = false;
         changed = true;
     }
+    if (!sm64iquedx_djui_modern_font_available()
+        && sFlags[SM64IQUEDX_FEATURE_DJUI_MODERN_FONT]) {
+        sFlags[SM64IQUEDX_FEATURE_DJUI_MODERN_FONT] = false;
+        changed = true;
+    }
 
     if (!romPresent) {
-        // 没有 ROM 时神游那几项一个也用不了，DJUI 字库不受影响。
+        // 没有 ROM 时神游那几项一个也用不了，两套 DJUI 字库不受影响。
         for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
-            if (i == SM64IQUEDX_FEATURE_DJUI_FONT) { continue; }
+            if (i == SM64IQUEDX_FEATURE_DJUI_FONT
+                || i == SM64IQUEDX_FEATURE_DJUI_MODERN_FONT) { continue; }
             if (sFlags[i]) {
                 sFlags[i] = false;
                 changed = true;
@@ -257,10 +267,12 @@ bool sm64iquedx_config_sanitize(bool romPresent) {
         }
     } else if (sFlags[SM64IQUEDX_FEATURE_TEXT]
                && !sFlags[SM64IQUEDX_FEATURE_FONT]
-               && !sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]) {
+               && !sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]
+               && !sFlags[SM64IQUEDX_FEATURE_DJUI_MODERN_FONT]) {
         // 中文文本离开字库无法渲染，按神游那几项全开处理。
         for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
-            if (i == SM64IQUEDX_FEATURE_DJUI_FONT) { continue; }
+            if (i == SM64IQUEDX_FEATURE_DJUI_FONT
+                || i == SM64IQUEDX_FEATURE_DJUI_MODERN_FONT) { continue; }
             if (!sFlags[i]) {
                 sFlags[i] = true;
                 changed = true;
@@ -268,9 +280,19 @@ bool sm64iquedx_config_sanitize(bool romPresent) {
         }
     }
 
-    if (sFlags[SM64IQUEDX_FEATURE_FONT] && sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]) {
-        // 两套字库互斥，同时打开时保留神游字库。
-        sFlags[SM64IQUEDX_FEATURE_DJUI_FONT] = false;
+    // 三套字库三选一；同时打开时保留神游字库，其次 DJUI 字库。
+    if (sFlags[SM64IQUEDX_FEATURE_FONT]) {
+        if (sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]) {
+            sFlags[SM64IQUEDX_FEATURE_DJUI_FONT] = false;
+            changed = true;
+        }
+        if (sFlags[SM64IQUEDX_FEATURE_DJUI_MODERN_FONT]) {
+            sFlags[SM64IQUEDX_FEATURE_DJUI_MODERN_FONT] = false;
+            changed = true;
+        }
+    } else if (sFlags[SM64IQUEDX_FEATURE_DJUI_FONT]
+               && sFlags[SM64IQUEDX_FEATURE_DJUI_MODERN_FONT]) {
+        sFlags[SM64IQUEDX_FEATURE_DJUI_MODERN_FONT] = false;
         changed = true;
     }
     return changed;

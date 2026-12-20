@@ -70,6 +70,7 @@ TARGET_FILES = [
     "src/pc/djui/djui_panel_misc.c",
     "data/dynos_mgr_builtin_externs.h",
     "data/dynos_mgr_builtin_tex.cpp",
+    "src/pc/gfx/gfx_pc.c",
 ]
 
 ANDROID_ONLY_TARGET_FILES = [

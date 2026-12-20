@@ -4,6 +4,7 @@
 
 #include "sm64iquedx.h"
 #include "sm64iquedx_config.h"
+#include "sm64iquedx_djui_modern_font.h"
 #include "sm64iquedx_rom.h"
 #include "sm64iquedx_textures.h"
 #include "sm64iquedx_unifont.h"
@@ -12,6 +13,7 @@
 
 u8 gSm64IqueDxFontActive = 0;
 u8 gSm64IqueDxDjuiFontActive = 0;
+u8 gSm64IqueDxDjuiModernFontActive = 0;
 u8 gSm64IqueDxTextActive = 0;
 u8 gSm64IqueDxTexturesActive = 0;
 u8 gSm64IqueDxTitlesActive = 0;
@@ -28,7 +30,8 @@ bool *sm64iquedx_feature_flag(enum Sm64IqueDxFeature feature) {
 
 static bool sm64iquedx_font_wanted(void) {
     return *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT)
-        || *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT);
+        || *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT)
+        || *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_MODERN_FONT);
 }
 
 bool sm64iquedx_feature_available(enum Sm64IqueDxFeature feature) {
@@ -36,6 +39,11 @@ bool sm64iquedx_feature_available(enum Sm64IqueDxFeature feature) {
     // 有那张图集，此时这一项在设置面板里显示为不可用。
     if (feature == SM64IQUEDX_FEATURE_DJUI_FONT) {
         return sm64iquedx_unifont_available();
+    }
+    // djui_modern 的矢量字体同样不需要神游 ROM；没装 djui_modern 时这一项
+    // 在设置面板里显示为不可用。
+    if (feature == SM64IQUEDX_FEATURE_DJUI_MODERN_FONT) {
+        return sm64iquedx_djui_modern_font_available();
     }
     if (feature == SM64IQUEDX_FEATURE_TEXT) {
         return sm64iquedx_load_rom() && sm64iquedx_font_wanted();
@@ -49,8 +57,10 @@ void sm64iquedx_apply_features(void) {
     // 配置文件可能来自带图集的构建，换到原版上游后要按当前构建的实际能力取值。
     gSm64IqueDxDjuiFontActive = (sm64iquedx_unifont_available()
                                  && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT)) ? 1 : 0;
+    gSm64IqueDxDjuiModernFontActive = (sm64iquedx_djui_modern_font_available()
+                                       && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_MODERN_FONT)) ? 1 : 0;
     gSm64IqueDxFontActive     = (rom && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT)) ? 1 : 0;
-    if (gSm64IqueDxDjuiFontActive) {
+    if (gSm64IqueDxDjuiFontActive || gSm64IqueDxDjuiModernFontActive) {
         gSm64IqueDxFontActive = 1;
     }
     gSm64IqueDxTextActive     = (gSm64IqueDxFontActive
@@ -60,16 +70,23 @@ void sm64iquedx_apply_features(void) {
 }
 
 void sm64iquedx_features_commit(enum Sm64IqueDxFeature feature) {
-    // 刚被打开的开关在二选一里胜出，关掉的那一套不留残值。
+    // 刚被打开的开关在三选一里胜出，关掉的那两套不留残值。
     if (feature == SM64IQUEDX_FEATURE_FONT && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT)) {
         *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT) = false;
+        *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_MODERN_FONT) = false;
     }
     if (feature == SM64IQUEDX_FEATURE_DJUI_FONT
         && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT)) {
         *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT) = false;
+        *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_MODERN_FONT) = false;
+    }
+    if (feature == SM64IQUEDX_FEATURE_DJUI_MODERN_FONT
+        && *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_MODERN_FONT)) {
+        *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT) = false;
+        *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT) = false;
     }
 
-    // 中文文本必须配中文字库，两套字库都关掉时一并关掉文本。
+    // 中文文本必须配中文字库，三套字库都关掉时一并关掉文本。
     if (!sm64iquedx_font_wanted()) {
         *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_TEXT) = false;
     }
@@ -104,11 +121,12 @@ bool sm64iquedx_init(void) {
 
     sm64iquedx_apply_features();
 
-    LOG_INFO("%s: iQue ROM %s (font %d, djui font %d, text %d, textures %d, titles %d)",
+    LOG_INFO("%s: iQue ROM %s (font %d, djui font %d, djui_modern font %d, text %d, textures %d, titles %d)",
              SM64IQUEDX_NAME,
              loaded ? "loaded" : "not found",
              gSm64IqueDxFontActive,
              gSm64IqueDxDjuiFontActive,
+             gSm64IqueDxDjuiModernFontActive,
              gSm64IqueDxTextActive,
              gSm64IqueDxTexturesActive,
              gSm64IqueDxTitlesActive);

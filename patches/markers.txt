@@ -3,9 +3,9 @@
 # 「标记」出现于目标文件 ⇒ 该补丁已经应用过；安装脚本据此保证幂等。
 # 模式 djui_modern 的补丁只用于装过 djui_modern 的目标树，替代同名的普通补丁。
 01-Makefile.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|desktop|normal
-01-Makefile.djui_modern.patch|Makefile|# iQue (Chinese) text pack module|desktop|djui_modern
+01-Makefile.djui_modern.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|desktop|djui_modern
 01-Makefile.android.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|normal
-01-Makefile.android.djui_modern.patch|Makefile|# iQue (Chinese) text pack module|android|djui_modern
+01-Makefile.android.djui_modern.patch|Makefile|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|djui_modern
 02-pc_main.c.patch|src/pc/pc_main.c|#include "pc/djui/djui_panel_confirm.h"|desktop|normal
 02-pc_main.c.android.patch|src/pc/pc_main.c|#include "pc/djui/djui_panel_confirm.h"|android|normal
 03-rom_assets.c.patch|src/pc/rom_assets.c|#include "pc/configfile.h"|any|normal
@@ -16,7 +16,7 @@
 08-dialog_table.c.patch|src/pc/dialog_table.c|#include <string.h>|any|normal
 09-dialog_table.h.patch|src/pc/dialog_table.h|// The one and only table. Lua reads and writes it (smlua_text_utils_*), and|any|normal
 10-ingame_menu.h.patch|src/game/ingame_menu.h|// CN-aware course / act (star) name lookups.|any|normal
-11-ingame_menu.c.patch|src/game/ingame_menu.c|// CN-aware course/act name lookups. Declared in ingame_menu.h (star_select.c|any|normal
+11-ingame_menu.c.patch|src/game/ingame_menu.c|// CN-aware course/act name lookups; HUD colour titles fall back when off.|any|normal
 12-level_info.c.patch|src/game/level_info.c|// iQue (Chinese) text pack hooks.|any|normal
 13-level_info.h.patch|src/game/level_info.h|Convert one single-byte font code to the text it stands for, NUL-terminated.|any|normal
 14-print.c.patch|src/game/print.c|// iQue (Chinese) text pack hooks.|any|normal
@@ -36,5 +36,7 @@
 25-dynos_mgr_builtin_externs.h.android.patch|data/dynos_mgr_builtin_externs.h|// iQue (Chinese) glyph tiles overridable by DynOS packs.|android|normal
 26-dynos_mgr_builtin_tex.cpp.patch|data/dynos_mgr_builtin_tex.cpp|// iQue (Chinese) glyph tiles: 1072 CJK glyphs and 124 coloured HUD cells.|desktop|normal
 26-dynos_mgr_builtin_tex.cpp.android.patch|data/dynos_mgr_builtin_tex.cpp|// iQue (Chinese) glyph tiles: 1072 CJK glyphs and 124 coloured HUD cells.|android|normal
-27-Android.mk.android.patch|Android.mk|src/pc/sm64iquedx|android|normal
-27-Android.mk.android.djui_modern.patch|Android.mk|# iQue (Chinese) text pack module|android|djui_modern
+27-gfx_pc.c.patch|src/pc/gfx/gfx_pc.c|// iQue (Chinese) text pack hooks.|any|normal
+27-gfx_pc.c.djui_modern.patch|src/pc/gfx/gfx_pc.c|// iQue (Chinese) text pack hooks.|any|djui_modern
+28-Android.mk.android.patch|Android.mk|src/pc/sm64iquedx|android|normal
+28-Android.mk.android.djui_modern.patch|Android.mk|# iQue (Chinese) text pack module (sources live in its src/ subdirectory)|android|djui_modern

@@ -76,9 +76,51 @@ def main() -> None:
             "G_IM_FMT_RGBA, G_IM_SIZ_16b)," % (index, code, code)
         )
 
-    out.extend(["", "#undef define_builtin_tex_sm64iquedx"])
+    out.extend([
+        "",
+        "// iQue localised textures (the iQue replacements for the vanilla",
+        "// power-meter / course-board / title-screen textures). Only used while",
+        "// the Chinese-textures option is on; the vanilla entries keep their own",
+        "// slots for the English originals.",
+        "",
+        "#define define_builtin_tex_sm64iquedx_tex(_ptr, _name, _path, _w, _h) { \\",
+        "    .path = _path, \\",
+        "    .info = { \\",
+        "        .texture = _ptr, \\",
+        "        .name = _name, \\",
+        "        .width = _w, \\",
+        "        .height = _h, \\",
+        "        .format = G_IM_FMT_RGBA, \\",
+        "        .size = G_IM_SIZ_16b, \\",
+        "    } \\",
+        "}",
+        "",
+    ])
+    localized = [
+        ("sSm64IqueDxTexPowerMeterLeftSide",  "power_meter_left_side",  "power_meter_left_side.rgba16.png",  32, 64),
+        ("sSm64IqueDxTexPowerMeterRightSide", "power_meter_right_side", "power_meter_right_side.rgba16.png", 32, 64),
+        ("sSm64IqueDxTexMenuCourseUpper",     "menu_course_upper",      "menu_course_upper.rgba16.png",      64, 32),
+        ("sSm64IqueDxTexMenuCourseLower",     "menu_course_lower",      "menu_course_lower.rgba16.png",      64, 32),
+        ("sSm64IqueDxTexTitle0A0001C0",       "title_texture_0A0001C0", "title_texture_0A0001C0.rgba16.png", 80, 20),
+        ("sSm64IqueDxTexTitle0A000E40",       "title_texture_0A000E40", "title_texture_0A000E40.rgba16.png", 80, 20),
+        ("sSm64IqueDxTexTitle0A001AC0",       "title_texture_0A001AC0", "title_texture_0A001AC0.rgba16.png", 80, 20),
+        ("sSm64IqueDxTexTitle0A002740",       "title_texture_0A002740", "title_texture_0A002740.rgba16.png", 80, 20),
+        ("sSm64IqueDxTexTitle0A0033C0",       "title_texture_0A0033C0", "title_texture_0A0033C0.rgba16.png", 80, 20),
+        ("sSm64IqueDxTexTitle0A004040",       "title_texture_0A004040", "title_texture_0A004040.rgba16.png", 80, 20),
+        ("sSm64IqueDxTexTitle0A004CC0",       "title_texture_0A004CC0", "title_texture_0A004CC0.rgba16.png", 80, 20),
+        ("sSm64IqueDxTexTitle0A005940",       "title_texture_0A005940", "title_texture_0A005940.rgba16.png", 80, 20),
+    ]
+    for arr, name, filename, width, height in localized:
+        out.append(
+            'define_builtin_tex_sm64iquedx_tex(%s, "sm64iquedx_%s", '
+            '"textures/sm64iquedx/%s", %d, %d),'
+            % (arr, name, filename, width, height)
+        )
+
+    out.extend(["", "#undef define_builtin_tex_sm64iquedx_tex", "#undef define_builtin_tex_sm64iquedx"])
     (src / "data" / "dynos_glyph_tex.inc").write_text("\n".join(out) + "\n", encoding="utf-8")
-    print("已生成 src/data/dynos_glyph_tex.inc：%d 字模 + %d 彩色格" % (glyph_count, hud_count))
+    print("已生成 src/data/dynos_glyph_tex.inc：%d 字模 + %d 彩色格 + %d 本地化贴图"
+          % (glyph_count, hud_count, len(localized)))
 
 
 if __name__ == "__main__":

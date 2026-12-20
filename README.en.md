@@ -40,16 +40,18 @@ MD5  29047fba820695bd14c5bd7aa1aa4400
 Place the ROM in the root directory of the sm64coopdx build that has this module
 installed, in one of its immediate subdirectories, or in the user directory, under
 any filename. When it is picked up, an "sm64iquedx Settings" entry appears under
-Settings → Misc, with the iQue set already on (the two fonts are either/or; the
-DJUI font starts off).
+Settings → Misc, with the iQue set already on (the three fonts are either/or; the
+two DJUI fonts start off).
 
 ## Features
 
-- Simple djui front-end switches: all five parts can be toggled in game (the two fonts are mutually exclusive, the rest are independent)
+- Simple djui front-end switches: all parts can be toggled in game (the three fonts are mutually exclusive, the rest are independent)
 - A close one-to-one reproduction of the iQue release: dialogue, subtitles, menus, textures, title screen
 - A self-contained font system, with Chinese support at the code level
 - A second DJUI Chinese font that reuses the Unifont atlas shipped with the Chinese
   upstream (6791 glyphs, more than the iQue font), at the normal UI font size, with no ROM needed
+- A djui_modern text font that reuses its vector font (WenYuan Rounded SC by default,
+  27961 glyphs covering Chinese and Japanese, replaceable by a `_iquedx` font file in the font directory)
 - Title-screen localisation: coopdx skips the title screen by default, so [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) is needed to see it; once that mod is on, a garbled Press Start screen is a CoopDX bug, not this module
 - Coexists with [djui_modern](https://github.com/Shangshanruo666/djui_modern) (**Chinese upstream only**; djui_modern does not support vanilla coopdx yet)
 - HD texture-pack overrides for the 1072 iQue CJK glyphs and 124 coloured HUD glyphs through DynOS (`textures/sm64iquedx/...`)

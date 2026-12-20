@@ -28,6 +28,8 @@ src/pc/sm64iquedx/src/
 | `sm64iquedx_dynos_tex.h` | 供 `data/dynos_mgr_builtin_externs.h` 引用的字模数组声明 |
 | `sm64iquedx_unifont.c` | DJUI 中文字库，运行时读上游图集 |
 | `sm64iquedx_unifont.h` | DJUI 中文字库接口 |
+| `sm64iquedx_djui_modern_font.c` | djui_modern 矢量字体字库，转发它的接口字体 |
+| `sm64iquedx_djui_modern_font.h` | djui_modern 矢量字体字库接口 |
 | `sm64iquedx_rom.c` | 神游 ROM 资源解析 |
 | `sm64iquedx_rom_finder.cpp` | ROM 查找、MD5 校验和用户目录复制 |
 | `sm64iquedx_unicode.c` | UTF-8 与引擎文本转换 |
@@ -47,13 +49,14 @@ src/pc/sm64iquedx/src/
 
 ## 字体与 ROM 的边界
 
-两套字库解决的是"用哪张图集画字"，不是"字从哪来"。这个区分决定了没有神游
-ROM 时会发生什么，改代码前必须先拎清：
+三套字库解决的是"用哪张图集或字体画字"，不是"字从哪来"。这个区分决定了没有
+神游 ROM 时会发生什么，改代码前必须先拎清：
 
 | 开关 | 字形来源 | 需要 ROM |
 | --- | --- | --- |
 | 中文字库（神游） | ROM 里的字模 | 是 |
 | 中文字库（DJUI） | 上游打包的 Unifont 图集（汉化版才有） | 否 |
+| 文本字库（djui_modern） | djui_modern 的矢量字体（装了 djui_modern 才有） | 否 |
 | 中文文本（神游） | —— | **是** |
 | 中文纹理（神游） | ROM 里的贴图 | 是 |
 | 彩色中文标题（神游） | ROM 里的资源 | 是 |
@@ -69,10 +72,14 @@ ROM 时会发生什么，改代码前必须先拎清：
 2. Unifont 图集只有汉化版上游带。`sm64iquedx_unifont.h` 用 `__has_include`
    探测 `pc/djui/cn_glyphs.h`，原版上游判为不可用，设置面板里该开关置灰，
    `sm64iquedx_config.c` 的启动校验也会把它关掉。
-3. 两套字库的码段不同（Unifont 从 `SM64IQUEDX_UNIFONT_CODE_BASE` 起），
-   `sm64iquedx_unicode_to_code()` 里**一处** `gSm64IqueDxDjuiFontActive` 分支
-   决定全部字形来源，`sm64iquedx_features_commit()` 里两个字库开关互斥 ——
-   因此不会出现"一句话里混两种字体"，代价是**整句互斥、不按字回退**。
+3. djui_modern 的矢量字体由 `sm64iquedx_djui_modern_font.c` 转发给它的接口
+   字体（`pc/djui_modern/djui_modern_iquedx.h`）。没装 djui_modern 时该模块整段
+   编译掉，可用性返回 false，设置面板里这一项置灰，启动校验也会把它关掉。
+4. 三套字库的码段不同（两套 DJUI 字库都从 `0x1000` 起，各自内部编号），
+   `sm64iquedx_unicode_to_code()` 里由 `gSm64IqueDxDjuiFontActive` /
+   `gSm64IqueDxDjuiModernFontActive` 决定全部字形来源，`sm64iquedx_features_commit()`
+   里三个字库开关三选一 —— 因此不会出现"一句话里混两种字体"，代价是**整句
+   互斥、不按字回退**。
 
 ## DynOS 高清字形覆盖
 
@@ -101,6 +108,15 @@ PNG 尺寸任意，但绘制仍按 16×16 的逻辑格做 UV 归一化，所以�
 该片段由 `tools/make_dynos_tex_inc.py` 按 `data/glyphs.h`、`data/hud_glyphs.h`
 生成；码段或数量若有变化，重跑生成器即可，补丁本身不用改。
 
+除此之外，12 张神游本地化贴图（能量表左右半、关卡选择板上半/下半、标题画面 8 帧）
+也各占一个独立槽位，路径为 `textures/sm64iquedx/<名称>.rgba16.png`，节点名为
+`sm64iquedx_<名称>`，例如 `textures/sm64iquedx/power_meter_left_side.rgba16.png`、
+`textures/sm64iquedx/menu_course_upper.rgba16.png`。这些是模块自己的缓冲
+（`sSm64IqueDxTex*`），与原版贴图（`actors/power_meter/...` 等）是不同的纹理指针：
+开启「中文纹理」时，补丁 27 在 `gfx_pc.c` 的纹理加载处调用
+`sm64iquedx_textures_select()` 把原版指针换成模块缓冲，关闭时回到原版指针。因此
+关闭后英文原版图标及其 DynOS 覆盖照常显示，而开启时高清包可以为中文版本单独提供贴图。
+
 ## 上游补丁
 
 补丁使用与 `djui_modern` 相同的命名：
@@ -108,7 +124,8 @@ PNG 尺寸任意，但绘制仍按 16×16 的逻辑格做 UV 归一化，所以�
 ```text
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
-patches/27-Android.mk.android.patch
+patches/27-gfx_pc.c.patch
+patches/28-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -165,10 +182,10 @@ sh tools/preflight.sh
 
 它按 `upstream.txt` 浅取四个目标（原版 / 汉化版 / Android 原版 / Android
 汉化版），把本模块拷进 `src/pc/sm64iquedx`，跑 `tools/patch.sh --dry-run --strict`，
-再断言实际检查的补丁数等于 `markers.txt` 里该平台的条数（桌面 26、Android
-27）。四条断言缺一不可：只看退出码的话，路径写错导致一个补丁都没跑也会绿；
+再断言实际检查的补丁数等于 `markers.txt` 里该平台的条数（桌面 27、Android
+28）。四条断言缺一不可：只看退出码的话，路径写错导致一个补丁都没跑也会绿；
 不带 `--strict` 的话，`patch --fuzz=2` 会把 1~2 行的上下文漂移糊过去 —— 实测
-把某条补丁的上下文行改成原文不存在的内容，宽松模式照样 27/27 全绿。
+把某条补丁的上下文行改成原文不存在的内容，宽松模式照样 28/28 全绿。
 
 GitHub 默认不允许按 sha 浅取，脚本会退化为浅取默认分支再 `--deepen` 加深，
 直到 pin 的 commit 落进历史；取不到就明确报错，不会"验默认分支最新"糊过去。
@@ -367,7 +384,7 @@ python <本仓库>/tools/make_patches.py   --upstream <干净的上游基线>   
 
 `Android.mk` 只存在于 Android 分支，而补丁要同时覆盖两个平台，所以工作区里
 要放一份改好的 `Android.mk`（Android 基线 + 模块源目录），生成器才能据此
-产出 `27-Android.mk.android.patch`。
+产出 `28-Android.mk.android.patch`。
 
 工作区不需要纳入版本控制，放哪都行；补丁发布后删掉即可，上游 hook 的最终
 形态以 `patches/` 为准。
