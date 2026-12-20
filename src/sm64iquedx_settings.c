@@ -138,18 +138,10 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
     panel = djui_panel_menu_create(title, true);
     body = djui_three_panel_get_body(panel);
 
-    // 没有神游 ROM 时神游那几项都用不了，顶部用黄色提示告诉玩家该放什么文件。
-    sRomWarning = djui_text_create(body, "");
-    if (sRomWarning != NULL) {
-        sm64iquedx_lang_copy(warning, sizeof(warning), "ROM_MISSING");
-        djui_text_set_text(sRomWarning, warning);
-        djui_base_set_size_type(&sRomWarning->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
-        djui_base_set_size(&sRomWarning->base, 1.0f, 48);
-        djui_base_set_color(&sRomWarning->base, 255, 220, 0, 255);
-        djui_text_set_alignment(sRomWarning, DJUI_HALIGN_CENTER, DJUI_VALIGN_CENTER);
-        djui_text_set_drop_shadow(sRomWarning, 64, 64, 64, 100);
-        djui_base_set_visible(&sRomWarning->base, !sm64iquedx_rom_ready());
-    }
+    // 让页面主体撑开大部分面板高度（而不是按内容高度居中），给底部提示留出
+    // 足够空间，整体也更高一些。
+    djui_three_panel_set_body_size_type(panel, DJUI_SVT_RELATIVE);
+    djui_three_panel_set_body_size(panel, 0.72f);
 
     for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
         struct DjuiCheckbox *row;
@@ -168,6 +160,32 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
     sm64iquedx_settings_refresh();
 
     djui_button_create(body, DLANG(MENU, BACK), DJUI_BUTTON_STYLE_BACK, djui_panel_menu_back);
+
+    // 没有神游 ROM 时神游那几项都用不了：黄色提示放在面板页脚（屏幕底部），
+    // 按当前语言文字自动换行后的行数预留高度，够放下整段提示。
+    // 颜色与 djui_modern 设置页的"重启游戏后生效"提示一致。
+    sRomWarning = djui_text_create(&panel->base, "");
+    if (sRomWarning != NULL) {
+        const f32 lineHeight = (f32) sRomWarning->font->lineHeight * sRomWarning->fontScale;
+        // 主面板宽 DJUI_DEFAULT_PANEL_WIDTH，左右各 16 内边距，再留一点余量。
+        const f32 measureWidth = DJUI_DEFAULT_PANEL_WIDTH - 40.0f;
+        s32 lines;
+
+        sm64iquedx_lang_copy(warning, sizeof(warning), "ROM_MISSING");
+        djui_text_set_text(sRomWarning, warning);
+        djui_base_set_color(&sRomWarning->base, 255, 220, 100, 255);
+        djui_text_set_drop_shadow(sRomWarning, 64, 64, 64, 100);
+        djui_text_set_alignment(sRomWarning, DJUI_HALIGN_CENTER, DJUI_VALIGN_BOTTOM);
+
+        // djui_text_count_lines() 读 comp.width，布局前先按面板内宽量一次行数。
+        sRomWarning->base.comp.width = measureWidth;
+        lines = djui_text_count_lines(sRomWarning, 32);
+        sRomWarning->base.comp.width = 0;
+        if (lines < 1) { lines = 1; }
+        // 多留一行余量，避免不同主题字体下算小一行被截断。
+        djui_three_panel_set_min_footer_size(panel, (f32) (lines + 1) * lineHeight + 16.0f);
+        djui_base_set_visible(&sRomWarning->base, !sm64iquedx_rom_ready());
+    }
 
     active = djui_panel_add(caller, panel, NULL);
     if (active != NULL) {
