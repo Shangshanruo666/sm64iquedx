@@ -16,7 +16,7 @@
 08-dialog_table.c.patch|src/pc/dialog_table.c|#include <string.h>|any|normal
 09-dialog_table.h.patch|src/pc/dialog_table.h|// The one and only table. Lua reads and writes it (smlua_text_utils_*), and|any|normal
 10-ingame_menu.h.patch|src/game/ingame_menu.h|// CN-aware course / act (star) name lookups.|any|normal
-11-ingame_menu.c.patch|src/game/ingame_menu.c|// CN-aware course/act name lookups. Declared in ingame_menu.h (star_select.c|any|normal
+11-ingame_menu.c.patch|src/game/ingame_menu.c|// CN-aware course/act name lookups; HUD colour titles fall back when off.|any|normal
 12-level_info.c.patch|src/game/level_info.c|// iQue (Chinese) text pack hooks.|any|normal
 13-level_info.h.patch|src/game/level_info.h|Convert one single-byte font code to the text it stands for, NUL-terminated.|any|normal
 14-print.c.patch|src/game/print.c|// iQue (Chinese) text pack hooks.|any|normal

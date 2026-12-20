@@ -5,8 +5,8 @@ diff --git a/src/game/ingame_menu.c b/src/game/ingame_menu.c
  #include "menu/ingame_text.h"
  #include "pc/dialog_table.h"
  
-+// CN-aware course/act name lookups. Declared in ingame_menu.h (star_select.c
-+// needs them too) and defined further down in this file.
++// CN-aware course/act name lookups; HUD colour titles fall back when off.
++// Declared in ingame_menu.h (star_select.c needs them too) and defined below.
 +
 +// Runtime feature switches: text covers the dialog and name strings, titles the
 +// coloured HUD headlines. The text switch has to be visible from the dialog
