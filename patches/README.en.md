@@ -69,6 +69,7 @@ Only five kinds of content:
 | lifecycle calls | `sm64iquedx_init()`, `sm64iquedx_on_level_load()`, `sm64iquedx_on_rom_assets_loaded()` |
 | text render entry | module call sites inside the renderer |
 | UI entry | the DJUI settings button in the "Misc" panel |
+| drop entry | the `sm64iquedx_rom_on_drop_file()` hooks in `rom_checker.cpp` / `mod_import.c` |
 | DynOS texture table | hooks the glyph arrays into `sDynosBuiltinTexs` (`data/dynos_mgr_builtin_*`) |
 
 The module's font handling, ROM parsing, encoding conversion and texture

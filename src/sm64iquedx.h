@@ -33,6 +33,16 @@ bool sm64iquedx_init(void);
 void sm64iquedx_on_rom_assets_loaded(void);
 void sm64iquedx_on_level_load(void);
 
+// Applies an iQue ROM that was imported while the game was already running.
+// Loads the ROM, restores the ROM-feature defaults if none were usable at
+// start-up, and refreshes text tables and textures. Returns true when loaded.
+bool sm64iquedx_on_rom_imported(void);
+
+// Handles a file dropped onto the game window when it is the iQue ROM. Returns
+// true if the drop is recognised (imported, or rejected while in-game/room),
+// false to let the vanilla US-ROM/mod-import handlers run.
+bool sm64iquedx_rom_on_drop_file(const char *path);
+
 // 配置文件里记录的开关，返回可写的指针供复选框绑定。
 bool *sm64iquedx_feature_flag(enum Sm64IqueDxFeature feature);
 

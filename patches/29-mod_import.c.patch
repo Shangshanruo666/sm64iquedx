@@ -1,0 +1,25 @@
+diff --git a/src/pc/mods/mod_import.c b/src/pc/mods/mod_import.c
+--- a/src/pc/mods/mod_import.c
++++ b/src/pc/mods/mod_import.c
+@@ -9,6 +9,10 @@
+ #include "mods.h"
+ #include "mods_utils.h"
+ 
++// iQue (Chinese) ROM drop hook. The weak fallback lives in rom_checker.cpp;
++// the module provides the real implementation.
++bool sm64iquedx_rom_on_drop_file(const char *path);
++
+ static bool mod_import_lua(char* src) {
+     char dst[SYS_MAX_PATH] = { 0 };
+     if (!concat_path(dst, (char*)fs_get_write_path(MOD_DIRECTORY), path_basename(src))) {
+@@ -258,6 +262,10 @@ bool mod_import_file(char* path) {
+     bool isPalette = false;
+     bool ret = false;
+ 
++    // iQue ROM drops are recognised before the generic mod path; the module
++    // handles its own in-game/room rejection. Other files fall through.
++    if (sm64iquedx_rom_on_drop_file(path)) { return true; }
++
+     if (gNetworkType != NT_NONE && !path_ends_with(path, ".ini")) {
+         djui_popup_create(DLANG(NOTIF, IMPORT_FAIL_INGAME), 2);
+         return false;

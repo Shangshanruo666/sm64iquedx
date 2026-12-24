@@ -136,3 +136,45 @@ bool sm64iquedx_init(void) {
              gSm64IqueDxTitlesActive);
     return loaded;
 }
+
+bool sm64iquedx_on_rom_imported(void) {
+    bool const wasReady = sm64iquedx_rom_ready();
+
+    if (!sm64iquedx_load_rom()) {
+        LOG_ERROR("%s: dropped iQue ROM could not be loaded", SM64IQUEDX_NAME);
+        return false;
+    }
+
+    if (!wasReady) {
+        // At start-up without a ROM, config_sanitize(false) saves every iQue
+        // feature as off. A ROM imported later should make the module usable
+        // immediately without the player having to flip all six switches back.
+        // Keep a DJUI/djui_modern font choice if one was already selected,
+        // otherwise fall back to the module's default iQue font.
+        if (!*sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT)
+            && !*sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_FONT)
+            && !*sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_DJUI_MODERN_FONT)) {
+            *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_FONT) = true;
+        }
+        *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_TEXT) = true;
+        *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_TEXTURES) = true;
+        *sm64iquedx_feature_flag(SM64IQUEDX_FEATURE_TITLES) = true;
+        (void) sm64iquedx_config_sanitize(true);
+        sm64iquedx_config_save();
+    }
+
+    sm64iquedx_apply_features();
+    sm64iquedx_apply_text_tables();
+    sm64iquedx_textures_on_rom_loaded(gSm64IqueDxTexturesActive != 0);
+    sm64iquedx_textures_refresh_gauge();
+
+    LOG_INFO("%s: imported iQue ROM applied (font %d, djui font %d, djui_modern font %d, text %d, textures %d, titles %d)",
+             SM64IQUEDX_NAME,
+             gSm64IqueDxFontActive,
+             gSm64IqueDxDjuiFontActive,
+             gSm64IqueDxDjuiModernFontActive,
+             gSm64IqueDxTextActive,
+             gSm64IqueDxTexturesActive,
+             gSm64IqueDxTitlesActive);
+    return true;
+}

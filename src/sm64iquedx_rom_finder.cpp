@@ -1,14 +1,22 @@
 // Locates the iQue ROM used as the module's read-only asset source.
 
+#include <cstdio>
 #include <filesystem>
 #include <sstream>
 
 extern "C" {
 #include "pc/platform.h"
+#include "pc/cliopts.h"
 #include "pc/mods/mods_utils.h" // for path_ends_with
 #include "pc/mods/mod_cache.h"  // for md5 hashing
 #include "pc/fs/fs.h"
 #include "sm64iquedx.h"
+#include "sm64iquedx_lang.h"
+
+extern enum NetworkType gNetworkType;
+extern bool gGameInited;
+extern bool gDjuiInMainMenu;
+void djui_popup_create(const char *message, int lines);
 }
 
 namespace fs = std::filesystem;
@@ -145,4 +153,70 @@ bool sm64iquedx_rom_finder_present(void) {
 const char *sm64iquedx_rom_finder_path(void) {
     find_ique_rom();
     return sIqueRomPresent ? sIqueRomPath.c_str() : NULL;
+}
+
+static void sm64iquedx_drop_popup(const char *key) {
+    char message[512];
+
+    // The ROM setup screen runs before DJUI exists; its drop path only needs
+    // the import itself, while the in-game menus/settings can show a popup.
+    if (!gGameInited) { return; }
+    sm64iquedx_lang_copy(message, sizeof(message), key);
+    djui_popup_create(message, 2);
+}
+
+static bool sm64iquedx_rom_drop_blocked(void) {
+    // A network room can already exist while its lobby/menu is still open;
+    // once left the main menu the player is in a level (including paused
+    // play), so do not swap the module's asset source underneath them.
+    return gNetworkType != NT_NONE || (gGameInited && !gDjuiInMainMenu);
+}
+
+bool sm64iquedx_rom_on_drop_file(const char *path) {
+    if (path == NULL || path[0] == '\0') { return false; }
+
+    // Leave US ROM dropdowns and mod/pack files to the vanilla handlers.
+    if (!is_ique_rom(std::string(path))) { return false; }
+
+    if (sm64iquedx_rom_drop_blocked()) {
+        printf("%s: iQue ROM drop ignored while in a room or in-game: %s\n", SM64IQUEDX_NAME, path);
+        return true;
+    }
+
+    const char *writeRaw = fs_get_write_path(IQUE_ROM_COPY_NAME);
+    if (writeRaw == NULL || writeRaw[0] == '\0') {
+        printf("%s: cannot resolve the user folder for the dropped iQue ROM\n", SM64IQUEDX_NAME);
+        sm64iquedx_drop_popup("ROM_IMPORT_FAILED");
+        return true;
+    }
+    std::string const dstPath = writeRaw;
+
+    std::error_code srcEc;
+    fs::path const srcCanon = fs::weakly_canonical(fs::path(path), srcEc);
+    std::error_code dstEc;
+    fs::path const dstCanon = fs::weakly_canonical(fs::path(dstPath), dstEc);
+    if (srcEc || dstEc || srcCanon != dstCanon) {
+        std::string imported;
+        if (!copy_into_user_folder(std::string(path), dstPath.c_str(), &imported)) {
+            printf("%s: failed to import dropped iQue ROM '%s' into '%s'\n", SM64IQUEDX_NAME, path, dstPath.c_str());
+            sm64iquedx_drop_popup("ROM_IMPORT_FAILED");
+            return true;
+        }
+    }
+
+    // The ROM may have been dropped after a start-up scan found nothing, so
+    // update the finder cache before loading it and let the module hot-apply
+    // the newly available resources.
+    sIqueRomScanned = true;
+    sIqueRomPresent = true;
+    sIqueRomPath = dstPath;
+
+    if (!sm64iquedx_on_rom_imported()) {
+        sm64iquedx_drop_popup("ROM_IMPORT_FAILED");
+        return true;
+    }
+
+    printf("%s: imported iQue ROM '%s' -> '%s'\n", SM64IQUEDX_NAME, path, dstPath.c_str());
+    sm64iquedx_drop_popup("ROM_IMPORTED");
+    return true;
 }

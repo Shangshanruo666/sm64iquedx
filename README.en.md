@@ -39,7 +39,9 @@ MD5  29047fba820695bd14c5bd7aa1aa4400
 
 Place the ROM in the root directory of the sm64coopdx build that has this module
 installed, in one of its immediate subdirectories, or in the user directory, under
-any filename. When it is picked up, an "sm64iquedx Settings" entry appears under
+any filename. You can also drop it onto the game window to import it as
+`baserom.cn.z64` automatically (drops are ignored while in-game or in a room).
+When it is picked up, an "sm64iquedx Settings" entry appears under
 Settings → Misc, with the iQue set already on (the three fonts are either/or; the
 two DJUI fonts start off).
 

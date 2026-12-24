@@ -59,6 +59,7 @@ NN-原版文件名.android.djui_modern.patch    Android 基线（已装 djui_mod
 | 生命周期调用 | `sm64iquedx_init()`、`sm64iquedx_on_level_load()`、`sm64iquedx_on_rom_assets_loaded()` |
 | 文本渲染入口 | 渲染器里的模块调用点 |
 | 界面入口 | "其他"面板里的 DJUI 设置按钮 |
+| 拖拽入口 | `rom_checker.cpp` / `mod_import.c` 里的 `sm64iquedx_rom_on_drop_file()` 钩子 |
 | DynOS 纹理表 | 把模块字模数组挂进 `sDynosBuiltinTexs`（`data/dynos_mgr_builtin_*`） |
 
 模块的字体、ROM 解析、编码转换、贴图覆盖等实现都不进补丁。

@@ -31,7 +31,7 @@ src/pc/sm64iquedx/src/
 | `sm64iquedx_djui_modern_font.c` | djui_modern 矢量字体字库，转发它的接口字体 |
 | `sm64iquedx_djui_modern_font.h` | djui_modern 矢量字体字库接口 |
 | `sm64iquedx_rom.c` | 神游 ROM 资源解析 |
-| `sm64iquedx_rom_finder.cpp` | ROM 查找、MD5 校验和用户目录复制 |
+| `sm64iquedx_rom_finder.cpp` | ROM 查找、MD5 校验、用户目录复制和拖拽导入 |
 | `sm64iquedx_unicode.c` | UTF-8 与引擎文本转换 |
 | `sm64iquedx_textures.c` | 贴图与能量表几何覆盖 |
 | `sm64iquedx_text.c` | 课程名装饰剥离 |
@@ -125,7 +125,9 @@ PNG 尺寸任意，但绘制仍按 16×16 的逻辑格做 UV 归一化，所以�
 patches/01-Makefile.patch
 patches/02-pc_main.c.patch
 patches/27-gfx_pc.c.patch
-patches/28-Android.mk.android.patch
+patches/28-rom_checker.cpp.patch
+patches/29-mod_import.c.patch
+patches/30-Android.mk.android.patch
 patches/markers.txt
 ```
 
@@ -182,10 +184,10 @@ sh tools/preflight.sh
 
 它按 `upstream.txt` 浅取四个目标（原版 / 汉化版 / Android 原版 / Android
 汉化版），把本模块拷进 `src/pc/sm64iquedx`，跑 `tools/patch.sh --dry-run --strict`，
-再断言实际检查的补丁数等于 `markers.txt` 里该平台的条数（桌面 27、Android
-28）。四条断言缺一不可：只看退出码的话，路径写错导致一个补丁都没跑也会绿；
+再断言实际检查的补丁数等于 `markers.txt` 里该平台的条数（桌面 29、Android
+30）。四条断言缺一不可：只看退出码的话，路径写错导致一个补丁都没跑也会绿；
 不带 `--strict` 的话，`patch --fuzz=2` 会把 1~2 行的上下文漂移糊过去 —— 实测
-把某条补丁的上下文行改成原文不存在的内容，宽松模式照样 28/28 全绿。
+把某条补丁的上下文行改成原文不存在的内容，宽松模式照样 30/30 全绿。
 
 GitHub 默认不允许按 sha 浅取，脚本会退化为浅取默认分支再 `--deepen` 加深，
 直到 pin 的 commit 落进历史；取不到就明确报错，不会"验默认分支最新"糊过去。
@@ -384,7 +386,7 @@ python <本仓库>/tools/make_patches.py   --upstream <干净的上游基线>   
 
 `Android.mk` 只存在于 Android 分支，而补丁要同时覆盖两个平台，所以工作区里
 要放一份改好的 `Android.mk`（Android 基线 + 模块源目录），生成器才能据此
-产出 `28-Android.mk.android.patch`。
+产出 `30-Android.mk.android.patch`。
 
 工作区不需要纳入版本控制，放哪都行；补丁发布后删掉即可，上游 hook 的最终
 形态以 `patches/` 为准。

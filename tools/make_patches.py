@@ -71,6 +71,8 @@ TARGET_FILES = [
     "data/dynos_mgr_builtin_externs.h",
     "data/dynos_mgr_builtin_tex.cpp",
     "src/pc/gfx/gfx_pc.c",
+    "src/pc/rom_checker.cpp",
+    "src/pc/mods/mod_import.c",
 ]
 
 ANDROID_ONLY_TARGET_FILES = [
