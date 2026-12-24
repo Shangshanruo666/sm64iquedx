@@ -28,6 +28,8 @@ static struct DjuiText *sDetailTitle = NULL;
 static struct DjuiText *sDetailText = NULL;
 static struct DjuiText *sRomWarning = NULL;
 static f32 sRomWarningHeight = 0;
+static struct DjuiText *sRomImportHint = NULL;
+static f32 sRomImportHintHeight = 0;
 
 #if defined(__ANDROID__)
 static struct DjuiButton *sAndroidImportButton = NULL;
@@ -120,6 +122,11 @@ void sm64iquedx_settings_refresh(void) {
         djui_base_set_visible(&sRomWarning->base, show);
         djui_base_set_size(&sRomWarning->base, 1.0f, show ? sRomWarningHeight : 0.0f);
     }
+    if (sRomImportHint != NULL) {
+        bool const show = !sm64iquedx_rom_ready();
+        djui_base_set_visible(&sRomImportHint->base, show);
+        djui_base_set_size(&sRomImportHint->base, 1.0f, show ? sRomImportHintHeight : 0.0f);
+    }
 #if defined(__ANDROID__)
     if (sAndroidImportButton != NULL) {
         bool const show = !sm64iquedx_rom_ready();
@@ -146,6 +153,8 @@ static void sm64iquedx_settings_destroy(UNUSED struct DjuiBase *base) {
     sDetailText = NULL;
     sRomWarning = NULL;
     sRomWarningHeight = 0;
+    sRomImportHint = NULL;
+    sRomImportHintHeight = 0;
 #if defined(__ANDROID__)
     sAndroidImportButton = NULL;
     sAndroidImportButtonHeight = 0;
@@ -161,6 +170,7 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
     char title[64];
     char label[64];
     char warning[256];
+    char hint[256];
     int i;
 
     sm64iquedx_settings_detail_create();
@@ -184,18 +194,6 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
                                           sm64iquedx_settings_hover_end);
         }
     }
-#if defined(__ANDROID__)
-    {
-        char importLabel[64];
-        sm64iquedx_lang_copy(importLabel, sizeof(importLabel), "ROM_IMPORT_BUTTON");
-        sAndroidImportButton = djui_button_create(body, importLabel,
-            DJUI_BUTTON_STYLE_NORMAL, sm64iquedx_settings_android_import_click);
-        if (sAndroidImportButton != NULL) {
-            sAndroidImportButtonHeight = configDjuiThemeCenter ? 50.0f : 64.0f;
-            sAndroidImportButton->base.on_render_pre = sm64iquedx_settings_android_poll;
-        }
-    }
-#endif
     sm64iquedx_settings_refresh();
 
     // 没有神游 ROM 时神游那几项都用不了：黄色提示紧挨在返回按钮上方，
@@ -226,6 +224,47 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
                            sm64iquedx_rom_ready() ? 0.0f : sRomWarningHeight);
         djui_base_set_visible(&sRomWarning->base, !sm64iquedx_rom_ready());
     }
+
+    // 紧接在 ROM 缺失提示下面给出导入方式，同样在 ROM 就绪后消失。
+    sRomImportHint = djui_text_create(body, "");
+    if (sRomImportHint != NULL) {
+        const f32 lineHeight = (f32) sRomImportHint->font->lineHeight * sRomImportHint->fontScale;
+        const f32 measureWidth = DJUI_DEFAULT_PANEL_WIDTH - 40.0f;
+        s32 lines;
+
+#if defined(__ANDROID__)
+        sm64iquedx_lang_copy(hint, sizeof(hint), "ROM_IMPORT_HINT_ANDROID");
+#else
+        sm64iquedx_lang_copy(hint, sizeof(hint), "ROM_IMPORT_HINT_PC");
+#endif
+        djui_text_set_text(sRomImportHint, hint);
+        djui_base_set_color(&sRomImportHint->base, 222, 222, 222, 255);
+        djui_text_set_drop_shadow(sRomImportHint, 64, 64, 64, 100);
+        djui_text_set_alignment(sRomImportHint, DJUI_HALIGN_CENTER, DJUI_VALIGN_CENTER);
+
+        sRomImportHint->base.comp.width = measureWidth;
+        lines = djui_text_count_lines(sRomImportHint, 32);
+        sRomImportHint->base.comp.width = 0;
+        if (lines < 1) { lines = 1; }
+        sRomImportHintHeight = (f32) lines * lineHeight + 8.0f;
+        djui_base_set_size_type(&sRomImportHint->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+        djui_base_set_size(&sRomImportHint->base, 1.0f,
+                           sm64iquedx_rom_ready() ? 0.0f : sRomImportHintHeight);
+        djui_base_set_visible(&sRomImportHint->base, !sm64iquedx_rom_ready());
+    }
+
+#if defined(__ANDROID__)
+    {
+        char importLabel[64];
+        sm64iquedx_lang_copy(importLabel, sizeof(importLabel), "ROM_IMPORT_BUTTON");
+        sAndroidImportButton = djui_button_create(body, importLabel,
+            DJUI_BUTTON_STYLE_NORMAL, sm64iquedx_settings_android_import_click);
+        if (sAndroidImportButton != NULL) {
+            sAndroidImportButtonHeight = configDjuiThemeCenter ? 50.0f : 64.0f;
+            sAndroidImportButton->base.on_render_pre = sm64iquedx_settings_android_poll;
+        }
+    }
+#endif
 
     djui_button_create(body, DLANG(MENU, BACK), DJUI_BUTTON_STYLE_BACK, djui_panel_menu_back);
 

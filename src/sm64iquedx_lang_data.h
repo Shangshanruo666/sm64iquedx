@@ -6,10 +6,12 @@ struct Sm64IqueDxLangEntry { const char *key; const char *value; };
 static const struct Sm64IqueDxLangEntry sLang_Chinese[] = {
     { "TITLE", "SM64IQUEDX" },
     { "MENU_ENTRY", "sm64iquedx 设置" },
-    { "ROM_MISSING", "未找到《神游马力欧》ROM！请将 baserom.cn.z64 放入游戏文件夹以使用完整功能！" },
+    { "ROM_MISSING", "未找到《神游马力欧》ROM！\n请将 baserom.cn.z64 放入游戏文件夹以使用完整功能！" },
     { "ROM_IMPORTED", "神游 ROM 已导入：baserom.cn.z64" },
     { "ROM_IMPORT_FAILED", "神游 ROM 导入失败。" },
     { "ROM_IMPORT_BUTTON", "导入神游Rom" },
+    { "ROM_IMPORT_HINT_PC", "你也可以直接拖拽 baserom.cn.z64 来导入" },
+    { "ROM_IMPORT_HINT_ANDROID", "你也可以点击下方按钮手动选择 baserom.cn.z64 导入" },
     { "ROM_INVALID", "不是有效的神游Rom！" },
     { "FONT", "中文字库（神游）" },
     { "FONT_DESC", "启用来自神游的中文字库，让对话、关卡名等 SM64 原生文本可渲染中文\n\n神游的中文字库仅 1072 字，在游玩汉化版 Rom-Hack 时容易出现缺字现象\n\nDynOS 高清纹理的字库支持需要打开该项才会使用" },
@@ -68,6 +70,8 @@ static const struct Sm64IqueDxLangEntry sLang_English[] = {
     { "ROM_IMPORTED", "iQue Super Mario 64 ROM imported: baserom.cn.z64" },
     { "ROM_IMPORT_FAILED", "Failed to import the iQue Super Mario 64 ROM." },
     { "ROM_IMPORT_BUTTON", "Import iQue ROM" },
+    { "ROM_IMPORT_HINT_PC", "You can also drag baserom.cn.z64 onto the window to import it" },
+    { "ROM_IMPORT_HINT_ANDROID", "You can also tap the button below to choose baserom.cn.z64" },
     { "ROM_INVALID", "Not a valid iQue Super Mario 64 ROM!" },
     { "FONT", "Chinese Font (iQue)" },
     { "FONT_DESC", "Enables the Chinese font from the iQue ROM, so native SM64 text such as dialog and course names can be drawn in Chinese. The font has only 1072 glyphs, so Chinese rom hacks often show missing characters." },
@@ -230,10 +234,10 @@ static const struct Sm64IqueDxLangEntry sLang_Spanish[] = {
 struct Sm64IqueDxLangTable { const char *name; const struct Sm64IqueDxLangEntry *entries; unsigned int count; };
 
 static const struct Sm64IqueDxLangTable sSm64IqueDxLangTables[] = {
-    { "Chinese", sLang_Chinese, 19u },
+    { "Chinese", sLang_Chinese, 21u },
     { "Czech", sLang_Czech, 15u },
     { "Dutch", sLang_Dutch, 15u },
-    { "English", sLang_English, 19u },
+    { "English", sLang_English, 21u },
     { "French", sLang_French, 15u },
     { "German", sLang_German, 15u },
     { "Italian", sLang_Italian, 15u },
