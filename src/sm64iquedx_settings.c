@@ -47,6 +47,22 @@ static void sm64iquedx_settings_android_poll(struct DjuiBase *base, UNUSED bool 
 }
 #endif
 
+// djui_text_render() derives maxLines from comp->height; give the temporary
+// measurement a tall height and the real panel width so the allocated height
+// covers every wrapped line (and never clips the last one).
+static s32 sm64iquedx_settings_text_lines(struct DjuiText *text, f32 measureWidth) {
+    const f32 lineHeight = (f32)text->font->lineHeight * text->fontScale;
+    s32 lines;
+
+    text->base.comp.width = measureWidth;
+    text->base.comp.height = 32.0f * lineHeight;
+    lines = djui_text_count_lines(text, 32);
+    text->base.comp.width = 0;
+    text->base.comp.height = 0;
+    if (lines < 1) { lines = 1; }
+    return lines;
+}
+
 static void sm64iquedx_settings_detail_create(void) {
     struct DjuiThreePanel *panel = djui_three_panel_create(&gDjuiRoot->base, 64, 800, 0);
     struct DjuiThreePanelTheme theme = gDjuiThemes[configDjuiTheme]->threePanels;
@@ -199,11 +215,10 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
     // 没有神游 ROM 时神游那几项都用不了：黄色提示紧挨在返回按钮上方，
     // 高度按当前语言文字自动换行后的行数给，页面只多出这段必要空间。
     // 颜色与 djui_modern 设置页的"重启游戏后生效"提示一致。
+    // 高度按实际排版宽度折行后的行数给，避免最后一行被 maxLines 截掉。
     sRomWarning = djui_text_create(body, "");
     if (sRomWarning != NULL) {
         const f32 lineHeight = (f32) sRomWarning->font->lineHeight * sRomWarning->fontScale;
-        // 主面板宽 DJUI_DEFAULT_PANEL_WIDTH，左右各 16 内边距，再留一点余量；
-        // 用偏窄的宽度量行数只会多算不会少算。
         const f32 measureWidth = DJUI_DEFAULT_PANEL_WIDTH - 40.0f;
         s32 lines;
 
@@ -213,13 +228,10 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
         djui_text_set_drop_shadow(sRomWarning, 64, 64, 64, 100);
         djui_text_set_alignment(sRomWarning, DJUI_HALIGN_CENTER, DJUI_VALIGN_CENTER);
 
-        // djui_text_count_lines() 读 comp.width，布局前先按面板内宽量一次行数。
-        sRomWarning->base.comp.width = measureWidth;
-        lines = djui_text_count_lines(sRomWarning, 32);
-        sRomWarning->base.comp.width = 0;
-        if (lines < 1) { lines = 1; }
-        sRomWarningHeight = (f32) lines * lineHeight + 8.0f;
         djui_base_set_size_type(&sRomWarning->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+        djui_base_set_size(&sRomWarning->base, 1.0f, 0.0f);
+        lines = sm64iquedx_settings_text_lines(sRomWarning, measureWidth);
+        sRomWarningHeight = (f32) lines * lineHeight + 8.0f;
         djui_base_set_size(&sRomWarning->base, 1.0f,
                            sm64iquedx_rom_ready() ? 0.0f : sRomWarningHeight);
         djui_base_set_visible(&sRomWarning->base, !sm64iquedx_rom_ready());
@@ -242,12 +254,10 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
         djui_text_set_drop_shadow(sRomImportHint, 64, 64, 64, 100);
         djui_text_set_alignment(sRomImportHint, DJUI_HALIGN_CENTER, DJUI_VALIGN_CENTER);
 
-        sRomImportHint->base.comp.width = measureWidth;
-        lines = djui_text_count_lines(sRomImportHint, 32);
-        sRomImportHint->base.comp.width = 0;
-        if (lines < 1) { lines = 1; }
-        sRomImportHintHeight = (f32) lines * lineHeight + 8.0f;
         djui_base_set_size_type(&sRomImportHint->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+        djui_base_set_size(&sRomImportHint->base, 1.0f, 0.0f);
+        lines = sm64iquedx_settings_text_lines(sRomImportHint, measureWidth);
+        sRomImportHintHeight = (f32) lines * lineHeight + 8.0f;
         djui_base_set_size(&sRomImportHint->base, 1.0f,
                            sm64iquedx_rom_ready() ? 0.0f : sRomImportHintHeight);
         djui_base_set_visible(&sRomImportHint->base, !sm64iquedx_rom_ready());
