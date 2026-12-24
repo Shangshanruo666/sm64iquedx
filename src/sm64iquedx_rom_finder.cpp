@@ -1,8 +1,12 @@
 // Locates the iQue ROM used as the module's read-only asset source.
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <sstream>
+#if defined(__ANDROID__)
+#include <atomic>
+#endif
 
 extern "C" {
 #include "pc/platform.h"
@@ -11,6 +15,7 @@ extern "C" {
 #include "pc/mods/mod_cache.h"  // for md5 hashing
 #include "pc/fs/fs.h"
 #include "sm64iquedx.h"
+#include "sm64iquedx_rom.h"
 #include "sm64iquedx_lang.h"
 
 extern enum NetworkType gNetworkType;
@@ -71,6 +76,17 @@ static bool copy_into_user_folder(const std::string &src, const char *dst, std::
     return true;
 }
 
+static bool sm64iquedx_rom_looks_like(const std::string &path) {
+    static const char *const kExts[] = { ".z64", ".n64", ".v64" };
+    for (size_t i = 0; i < sizeof(kExts) / sizeof(kExts[0]); i++) {
+        size_t const n = strlen(kExts[i]);
+        if (path.size() >= n && sys_strcasecmp(path.c_str() + path.size() - n, kExts[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // `depth` is how many levels of subdirectories to descend into. The game folder
 // is scanned with depth 1 because a dumped release usually arrives as its own
 // folder (iQue_Mario_CHN_iQP-SUXXORS/0010cd30.z64) rather than loose at the
@@ -108,6 +124,14 @@ static bool scan_dir_for_ique_rom(const std::string &dir, int depth, std::string
 static std::string sIqueRomPath;
 static bool        sIqueRomScanned = false;
 static bool        sIqueRomPresent = false;
+
+#if defined(__ANDROID__)
+// Android's file picker delivers the chosen file on the UI thread. Keep the
+// path here and do the ROM load, DJUI and popup work on the game thread.
+static std::atomic<bool> sAndroidPickPending(false);
+static std::atomic<bool> sAndroidPickedReady(false);
+static char sAndroidPickedPath[SYS_MAX_PATH];
+#endif
 
 // The executable directory and the user directory are the only search roots.
 static void find_ique_rom(void) {
@@ -172,17 +196,7 @@ static bool sm64iquedx_rom_drop_blocked(void) {
     return gNetworkType != NT_NONE || (gGameInited && !gDjuiInMainMenu);
 }
 
-bool sm64iquedx_rom_on_drop_file(const char *path) {
-    if (path == NULL || path[0] == '\0') { return false; }
-
-    // Leave US ROM dropdowns and mod/pack files to the vanilla handlers.
-    if (!is_ique_rom(std::string(path))) { return false; }
-
-    if (sm64iquedx_rom_drop_blocked()) {
-        printf("%s: iQue ROM drop ignored while in a room or in-game: %s\n", SM64IQUEDX_NAME, path);
-        return true;
-    }
-
+static bool sm64iquedx_rom_import_valid(const char *path) {
     const char *writeRaw = fs_get_write_path(IQUE_ROM_COPY_NAME);
     if (writeRaw == NULL || writeRaw[0] == '\0') {
         printf("%s: cannot resolve the user folder for the dropped iQue ROM\n", SM64IQUEDX_NAME);
@@ -198,13 +212,13 @@ bool sm64iquedx_rom_on_drop_file(const char *path) {
     if (srcEc || dstEc || srcCanon != dstCanon) {
         std::string imported;
         if (!copy_into_user_folder(std::string(path), dstPath.c_str(), &imported)) {
-            printf("%s: failed to import dropped iQue ROM '%s' into '%s'\n", SM64IQUEDX_NAME, path, dstPath.c_str());
+            printf("%s: failed to import iQue ROM '%s' into '%s'\n", SM64IQUEDX_NAME, path, dstPath.c_str());
             sm64iquedx_drop_popup("ROM_IMPORT_FAILED");
             return true;
         }
     }
 
-    // The ROM may have been dropped after a start-up scan found nothing, so
+    // The ROM may have been selected after a start-up scan found nothing, so
     // update the finder cache before loading it and let the module hot-apply
     // the newly available resources.
     sIqueRomScanned = true;
@@ -217,6 +231,67 @@ bool sm64iquedx_rom_on_drop_file(const char *path) {
     }
 
     printf("%s: imported iQue ROM '%s' -> '%s'\n", SM64IQUEDX_NAME, path, dstPath.c_str());
+    sm64iquedx_settings_refresh();
     sm64iquedx_drop_popup("ROM_IMPORTED");
     return true;
+}
+
+static bool sm64iquedx_rom_handle_file(const char *path, bool fromAndroidPicker) {
+    if (path == NULL || path[0] == '\0') { return false; }
+
+    if (!is_ique_rom(std::string(path))) {
+        // A wrong pick from the Android button always reports the iQue error;
+        // on desktop, a dropped ROM-like file in-game gets the same popup.
+        // Leave US ROM setup drops and mod/pack files to the vanilla handlers.
+        if (fromAndroidPicker || (gGameInited && sm64iquedx_rom_looks_like(std::string(path)))) {
+            sm64iquedx_drop_popup("ROM_INVALID");
+            return true;
+        }
+        return false;
+    }
+
+    if (sm64iquedx_rom_drop_blocked()) {
+        printf("%s: iQue ROM drop ignored while in a room or in-game: %s\n", SM64IQUEDX_NAME, path);
+        return true;
+    }
+    return sm64iquedx_rom_import_valid(path);
+}
+
+#if defined(__ANDROID__)
+void sm64iquedx_android_rom_pick_start(void) {
+    if (sm64iquedx_rom_ready() || is_file_picker_open() || sm64iquedx_rom_drop_blocked()) { return; }
+
+    sAndroidPickedReady.store(false, std::memory_order_relaxed);
+    sAndroidPickPending.store(true, std::memory_order_release);
+    open_file_picker();
+}
+
+void sm64iquedx_android_rom_pick_poll(void) {
+    if (!sAndroidPickPending.load(std::memory_order_acquire)) { return; }
+
+    if (sAndroidPickedReady.exchange(false, std::memory_order_acq_rel)) {
+        char path[SYS_MAX_PATH];
+        snprintf(path, sizeof(path), "%s", sAndroidPickedPath);
+        sAndroidPickPending.store(false, std::memory_order_release);
+        (void) sm64iquedx_rom_handle_file(path, true);
+        return;
+    }
+
+    // The picker was dismissed without a file; clear the pending state so the
+    // next button press starts cleanly and no stale path is ever handled.
+    if (!is_file_picker_open()) {
+        sAndroidPickPending.store(false, std::memory_order_release);
+    }
+}
+#endif
+
+bool sm64iquedx_rom_on_drop_file(const char *path) {
+#if defined(__ANDROID__)
+    if (path != NULL && sAndroidPickPending.load(std::memory_order_acquire)) {
+        snprintf(sAndroidPickedPath, sizeof(sAndroidPickedPath), "%s", path);
+        sAndroidPickedReady.store(true, std::memory_order_release);
+        return true;
+    }
+#endif
+    return sm64iquedx_rom_handle_file(path, false);
 }

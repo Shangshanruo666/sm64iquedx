@@ -29,6 +29,22 @@ static struct DjuiText *sDetailText = NULL;
 static struct DjuiText *sRomWarning = NULL;
 static f32 sRomWarningHeight = 0;
 
+#if defined(__ANDROID__)
+static struct DjuiButton *sAndroidImportButton = NULL;
+static f32 sAndroidImportButtonHeight = 0;
+
+static void sm64iquedx_settings_android_import_click(UNUSED struct DjuiBase *caller) {
+    sm64iquedx_android_rom_pick_start();
+}
+
+// Runs while the button is rendered; the Java picker callback only queues the
+// selected path, and this thread does the import and DJUI work.
+static void sm64iquedx_settings_android_poll(struct DjuiBase *base, UNUSED bool *skipRender) {
+    (void)base;
+    sm64iquedx_android_rom_pick_poll();
+}
+#endif
+
 static void sm64iquedx_settings_detail_create(void) {
     struct DjuiThreePanel *panel = djui_three_panel_create(&gDjuiRoot->base, 64, 800, 0);
     struct DjuiThreePanelTheme theme = gDjuiThemes[configDjuiTheme]->threePanels;
@@ -86,7 +102,7 @@ static void sm64iquedx_settings_hover_end(UNUSED struct DjuiBase *base) {
     sm64iquedx_settings_detail_hide();
 }
 
-static void sm64iquedx_settings_refresh(void) {
+void sm64iquedx_settings_refresh(void) {
     int i;
     for (i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) {
         enum Sm64IqueDxFeature const feature = (enum Sm64IqueDxFeature)i;
@@ -104,6 +120,13 @@ static void sm64iquedx_settings_refresh(void) {
         djui_base_set_visible(&sRomWarning->base, show);
         djui_base_set_size(&sRomWarning->base, 1.0f, show ? sRomWarningHeight : 0.0f);
     }
+#if defined(__ANDROID__)
+    if (sAndroidImportButton != NULL) {
+        bool const show = !sm64iquedx_rom_ready();
+        djui_base_set_visible(&sAndroidImportButton->base, show);
+        djui_base_set_size(&sAndroidImportButton->base, 1.0f, show ? sAndroidImportButtonHeight : 0.0f);
+    }
+#endif
 }
 
 static void sm64iquedx_settings_row_changed(struct DjuiBase *caller) {
@@ -123,6 +146,10 @@ static void sm64iquedx_settings_destroy(UNUSED struct DjuiBase *base) {
     sDetailText = NULL;
     sRomWarning = NULL;
     sRomWarningHeight = 0;
+#if defined(__ANDROID__)
+    sAndroidImportButton = NULL;
+    sAndroidImportButtonHeight = 0;
+#endif
 
     for (int i = 0; i < SM64IQUEDX_FEATURE_COUNT; i++) { sRows[i] = NULL; }
 }
@@ -157,6 +184,18 @@ void sm64iquedx_settings_create(struct DjuiBase *caller) {
                                           sm64iquedx_settings_hover_end);
         }
     }
+#if defined(__ANDROID__)
+    {
+        char importLabel[64];
+        sm64iquedx_lang_copy(importLabel, sizeof(importLabel), "ROM_IMPORT_BUTTON");
+        sAndroidImportButton = djui_button_create(body, importLabel,
+            DJUI_BUTTON_STYLE_NORMAL, sm64iquedx_settings_android_import_click);
+        if (sAndroidImportButton != NULL) {
+            sAndroidImportButtonHeight = configDjuiThemeCenter ? 50.0f : 64.0f;
+            sAndroidImportButton->base.on_render_pre = sm64iquedx_settings_android_poll;
+        }
+    }
+#endif
     sm64iquedx_settings_refresh();
 
     // 没有神游 ROM 时神游那几项都用不了：黄色提示紧挨在返回按钮上方，

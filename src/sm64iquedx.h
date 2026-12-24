@@ -43,6 +43,13 @@ bool sm64iquedx_on_rom_imported(void);
 // false to let the vanilla US-ROM/mod-import handlers run.
 bool sm64iquedx_rom_on_drop_file(const char *path);
 
+#if defined(__ANDROID__)
+// Opens Android's document picker for the "Import iQue ROM" settings button,
+// and pumps its result on the game thread while that button is rendered.
+void sm64iquedx_android_rom_pick_start(void);
+void sm64iquedx_android_rom_pick_poll(void);
+#endif
+
 // 配置文件里记录的开关，返回可写的指针供复选框绑定。
 bool *sm64iquedx_feature_flag(enum Sm64IqueDxFeature feature);
 
@@ -65,6 +72,7 @@ bool sm64iquedx_rom_finder_present(void);
 const char *sm64iquedx_rom_finder_path(void);
 
 struct DjuiBase;
+void sm64iquedx_settings_refresh(void);
 void sm64iquedx_settings_create(struct DjuiBase *caller);
 void sm64iquedx_draw_setting_button(struct DjuiBase *body);
 
