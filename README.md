@@ -46,13 +46,13 @@
 - 简易但也拥有自定义的 djui 前端开关
 - 接近一比一复刻《神游马力欧64》的对话、字幕、菜单、贴图
 - 内置独立字体系统，代码层面完全支持中文
-- 方便的 Rom 导入功能（PC 一键拖拽，Android 呼出文件选择器）
+- 方便的 Rom 导入（PC 一键拖拽，Android 呼出文件选择器）
 - DJUI 中文字库支持，可复用汉化上游的 Unifont 图集（共 6791 字，可解决一些缺字问题）
-- djui_modern 文本字库支持，可复用它的矢量字体（默认文渊圆体，支持 27961 字形含中文与日文，可在字体目录放以 `_iquedx` 结尾的字体替换）
+- djui_modern 文本字库支持，可复用它的矢量字体（默认文渊圆体，共 27961 字，可在字体目录放以 `_iquedx` 结尾的字体替换）
+- 可与 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 模块共存（**必须搭配汉化上游**，目前 djui_modern 还没有支持原版 Coopdx）
 - 支持汉化 Romhacks 模组的对话框（因上）
 - 标题画面汉化支持，使用 [Vanilla SM64 Title Screen](https://mods.sm64coopdx.com/mods/vanilla-sm64-title-screen.1287/) 显示标题画面（**注意你可能会遇到纹理花屏渲染问题，详见 [#1](https://github.com/toad114514/sm64iquedx/issues/1)**）
-- 可与 [djui\_modern](https://github.com/Shangshanruo666/djui_modern) 模块共存（**必须搭配汉化上游**，目前 djui_modern 还没有支持原版 Coopdx）
-- 支持 DynOS 字模覆盖（`textures/sm64iquedx/...`）[对应兼容的 SM64-Reloaded 高清纹理包](https://github.com/Toad114514/SM64-Reloaded)
+- 支持 DynOS 覆盖（`textures/sm64iquedx/...`）[对应兼容的 SM64-Reloaded 高清纹理包](https://github.com/Toad114514/SM64-Reloaded)
 - 热切换，切换神游资源无需重启
 - 桌面 / 安卓 多平台支持
 - 支持生成特定系统的软件包
@@ -70,10 +70,10 @@ sh install.sh
 默认进入可交互终端询问需求，也可加入参数来快速编译
 
 ```bash
-sh install.sh -y                             # 桌面 + 汉化上游 + 编译，不出包
-sh install.sh -a -y                          # Android（额外要求 SDK + NDK）
-sh install.sh -d -y -p auto                  # 再加 djui_modern，并按本机自动出包
-sh install.sh --dir ~/sm64coopdx --no-build  # 只往已有源码树里装模块和补丁
+sh install.sh -y                             # 桌面 + 汉化上游 + 编译
+sh install.sh -a -y                          # Android
+sh install.sh -d -y -p auto                  # 添加 djui_modern，并按本机自动出包
+sh install.sh --dir ~/sm64coopdx --no-build  # 向已有源码树装模块和补丁
 sh install.sh --dry-run                      # 只打印计划 + 验补丁，不写盘
 
 sh install.sh --help                         # 更多参数欢迎 help 查询 eee
