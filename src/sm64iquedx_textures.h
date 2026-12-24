@@ -14,13 +14,19 @@ const u8 *sm64iquedx_textures_select(const u8 *texture);
 // Returns the gauge offset in texels; positive values move downward.
 s32 sm64iquedx_textures_gauge_dy(void);
 
-// Returns the HUD-space Y offset for a gauge texture. Recognises both the
-// vanilla arrays and the pixel buffers of DynOS pack (HD) overrides, and
-// applies the iQue layout offset whenever the shell on screen is the iQue
-// artwork (localised ROM textures or a DynOS HD shell). No-op otherwise.
+// Returns the HUD-space Y offset for a gauge texture. Recognises the vanilla
+// arrays and the decoded pixel buffers of DynOS pack (HD) overrides and mod
+// `.tex` files, and applies the iQue layout offset whenever the shell on
+// screen is the iQue artwork (localised ROM textures, a DynOS or mod `.tex`
+// shell). No-op otherwise.
 f32 sm64iquedx_textures_gauge_texture_dy(const void *texture, f32 texelScale);
 
 // Refreshes the vanilla backup after ROM assets load.
 void sm64iquedx_textures_on_rom_loaded(bool active);
+
+// Re-evaluates the power-meter geometry from the shell that will be shown
+// (localised buffer, DynOS pack, or mod `.tex`) after mods load or a level
+// is entered.
+void sm64iquedx_textures_refresh_gauge(void);
 
 #endif // SM64IQUEDX_TEXTURES_H

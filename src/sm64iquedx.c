@@ -105,6 +105,7 @@ void sm64iquedx_on_rom_assets_loaded(void) {
 void sm64iquedx_on_level_load(void) {
     sm64iquedx_apply_features();
     sm64iquedx_apply_text_tables();
+    sm64iquedx_textures_refresh_gauge();
 }
 
 bool sm64iquedx_init(void) {
@@ -120,6 +121,9 @@ bool sm64iquedx_init(void) {
     }
 
     sm64iquedx_apply_features();
+    // Mods (including their `.tex` texture overrides) are loaded by the time
+    // this runs, so settle the power-meter geometry against the visible shell.
+    sm64iquedx_textures_refresh_gauge();
 
     LOG_INFO("%s: iQue ROM %s (font %d, djui font %d, djui_modern font %d, text %d, textures %d, titles %d)",
              SM64IQUEDX_NAME,
