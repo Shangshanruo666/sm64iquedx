@@ -22,7 +22,12 @@ on:
         default: ''
         type: string
       from_tag:
-        description: 'Changelog 起点标签（留空则自动取最近一个祖先标签）'
+        description: 'Changelog 起点标签（从仓库已有 tag 里选；留空则自动取最近一个祖先标签）'
+        required: false
+        default: ''
+        type: string
+      end_tag:
+        description: 'Changelog 结束标签（从仓库已有 tag 里选；留空则默认新建一个与 tag 同名的 tag）'
         required: false
         default: ''
         type: string
@@ -81,10 +86,10 @@ jobs:
           echo "使用 Build 运行: $run_id"
           gh run download "$run_id" --pattern 'sm64iquedx-*' --dir release-artifacts
 
-      - name: 生成 Release 正文
+      - name: 生成 Release 正文并统一命名产物
         id: notes
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.end_tag || inputs.tag }}
           FROM_TAG: ${{ inputs.from_tag }}
         run: |
           set -euo pipefail
@@ -99,7 +104,8 @@ jobs:
             done
           done
           [ -s release-manifest.tsv ] || { echo "::error::Build 运行里没有 sm64iquedx-* 产物" >&2; exit 1; }
-          args=(--tag "$TAG" --manifest release-manifest.tsv)
+          args=(--tag "$TAG" --manifest release-manifest.tsv \
+            --artifacts-dir release-artifacts --stage-dir release-assets)
           if [ -n "$FROM_TAG" ]; then
             args+=(--from-tag "$FROM_TAG")
           fi
@@ -114,7 +120,7 @@ jobs:
           draft: ${{ inputs.draft }}
           prerelease: ${{ inputs.prerelease }}
           body_path: RELEASE_BODY.md
-          files: release-artifacts/*/*
+          files: release-assets/*
           fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

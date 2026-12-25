@@ -1,31 +1,45 @@
 #!/usr/bin/env python3
-"""生成 sm64iquedx 的 GitHub Release 正文。
+"""生成 sm64iquedx 的 GitHub Release 正文，并统一发布包文件名。
 
 用法:
-    python3 tools/release_notes.py --tag TAG --manifest MANIFEST [--from-tag BASE] [--out FILE]
+    python3 tools/release_notes.py --tag TAG --manifest MANIFEST \
+        [--from-tag BASE] [--version 1.5.1] \
+        [--artifacts-dir DIR] [--stage-dir DIR] [--out FILE]
 
-MANIFEST 每行 "<artifact_name>\\t<filename>"，由 workflow 扫描
-actions/download-artifact 的目录生成。输出结构：
+MANIFEST 每行 "<artifact_name>\\t<filename>"，其中 filename 是
+release-artifacts/<artifact_name>/ 下的原始文件名。若给 --artifacts-dir
+与 --stage-dir，则把每个文件按统一规则复制到 stage-dir：
+
+    sm64iquedx-<上游版本>-<系统>-<架构>.<对应格式>
+
+正文结构：
 
     ## Changelog
     feat: xxx (abc1234)
+    ...
     fix: xxx (def5678)
 
     ## 安装
-    | 文件名 | 适用系统 |
+    | 文件名 | 系统 / 设备 |
     | --- | --- |
-    | sm64coopdx-iquedx_1.5.1_amd64.deb | Linux x86_64 (Debian / Ubuntu) |
+    | sm64iquedx-1.5.1-linux-x86_64.deb | PC Debian 系 Linux |
 
     Full Changelog: https://github.com/OWNER/REPO/compare/BASE...TAG
 """
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 PREFIX = re.compile(r"^(feat|fix)(?::\s*|\s+)", re.IGNORECASE)
+
+# artifact 名里的格式尾巴 → 发布包后缀。art 部分保留 <系统>-<架构>。
+ARTIFACT_SUFFIXES = (
+    "-portable", "-setup", "-arch", "-app", "-dmg", "-deb", "-rpm", "-apk",
+)
 
 OS_BY_ARTIFACT = {
     "sm64iquedx-linux-x86_64-deb": "PC Debian 系 Linux",
@@ -45,6 +59,55 @@ OS_BY_ARTIFACT = {
 }
 
 
+def detect_version() -> str:
+    path = Path("upstream.txt")
+    if not path.is_file():
+        return ""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^version\s*=\s*(\S+)", line)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def asset_name(artifact: str, filename: str, version: str) -> str:
+    """把上游五花八门的包文件名归一成 sm64iquedx-<版本>-<系统>-<架构>.<格式>。"""
+    body = artifact.removeprefix("sm64iquedx-")
+    for suffix in ARTIFACT_SUFFIXES:
+        if body.endswith(suffix):
+            system_arch = body[: -len(suffix)]
+            break
+    else:
+        system_arch = body
+
+    if artifact.endswith("-arch"):
+        m = re.search(r"(\.pkg\.tar\.[^.]+)$", filename)
+        ext = m.group(1) if m else ".pkg.tar.zst"
+    elif artifact.endswith("-deb"):
+        ext = ".deb"
+    elif artifact.endswith("-rpm"):
+        ext = ".rpm"
+    elif artifact.endswith("-dmg"):
+        ext = ".dmg"
+    elif artifact.endswith("-setup"):
+        ext = ".exe"
+    elif artifact.endswith("-apk"):
+        ext = ".apk"
+    else:  # -portable / -app 都是 zip（.app 打在 zip 里）
+        ext = ".zip"
+
+    # APK 的 artifact 名不带架构，按原始文件名补上，避免不同架构撞名
+    if system_arch == "android":
+        for arch in ("aarch64", "arm64", "x86_64"):
+            if arch in filename:
+                system_arch = f"android-{arch}"
+                break
+        else:
+            system_arch = "android-arm64"
+
+    return f"sm64iquedx-{version}-{system_arch}{ext}"
+
+
 def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True).strip()
 
@@ -61,9 +124,8 @@ def resolve_commit(rev: str) -> str | None:
 
 def resolve_base(tag: str, from_tag: str) -> str:
     if from_tag:
-        base = resolve_commit(from_tag)
-        if base:
-            return base
+        if resolve_commit(from_tag):
+            return from_tag
         # 常见于本地有这个 tag 但没推到远端、Action 的 checkout 里自然找不到它：
         # 别让整条发布流程崩在这里，退回自动起点并明确打出警告。
         print(
@@ -85,17 +147,19 @@ def resolve_base(tag: str, from_tag: str) -> str:
     return roots[-1] if roots else git("rev-parse", "HEAD")
 
 
-def changelog(base: str) -> list[str]:
+def changelog(base: str) -> tuple[list[str], list[str]]:
     lines = git("log", "--format=%h%x09%s", f"{base}..HEAD").splitlines()
-    entries = []
+    feats, fixes = [], []
     for line in lines:
         short, _, subject = line.partition("\t")
         m = PREFIX.match(subject)
-        if m:
-            kind = m.group(1).lower()
-            title = subject[m.end():].strip()
-            entries.append(f"{kind}: {title} ({short})")
-    return entries
+        if not m:
+            continue
+        kind = m.group(1).lower()
+        title = subject[m.end():].strip()
+        entry = f"{kind}: {title} ({short})"
+        (feats if kind == "feat" else fixes).append(entry)
+    return feats, fixes
 
 
 def os_for(artifact: str) -> str:
@@ -112,13 +176,22 @@ def main() -> int:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--from-tag", default="")
+    ap.add_argument("--version", default="")
+    ap.add_argument("--artifacts-dir", default="")
+    ap.add_argument("--stage-dir", default="")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
+    version = args.version or detect_version()
+    if not version:
+        print("::error::缺少上游版本，请用 --version 指定或在 upstream.txt 里写 version", file=sys.stderr)
+        return 1
+
     base = resolve_base(args.tag, args.from_tag)
-    entries = changelog(base)
+    feats, fixes = changelog(base)
 
     rows = []
+    staged: dict[str, str] = {}
     with open(args.manifest, encoding="utf-8") as f:
         for line in f:
             line = line.rstrip("\n")
@@ -128,7 +201,21 @@ def main() -> int:
             if not sep:
                 print(f"manifest 行缺少制表符: {line!r}", file=sys.stderr)
                 return 1
-            rows.append((artifact, filename.replace("|", "\\|"), os_for(artifact)))
+            name = asset_name(artifact, filename, version)
+            if name in staged:
+                print(f"::error::发布包重名: {staged[name]} 和 {artifact}/{filename} 都映射到 {name}", file=sys.stderr)
+                return 1
+            staged[name] = f"{artifact}/{filename}"
+            if args.artifacts_dir and args.stage_dir:
+                src = Path(args.artifacts_dir) / artifact / filename
+                if not src.is_file():
+                    print(f"::error::找不到产物: {src}", file=sys.stderr)
+                    return 1
+                dst = Path(args.stage_dir) / name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+                print(f"  统一命名: {artifact}/{filename} → {dst}")
+            rows.append((name, name.replace("|", "\\|"), os_for(artifact)))
     rows.sort()
 
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
@@ -136,6 +223,7 @@ def main() -> int:
     compare = f"{server}/{repo}/compare/{base}...{args.tag}"
 
     body = ["## Changelog", ""]
+    entries = feats + fixes
     body.extend(entries if entries else ["- 本次范围没有 feat / fix 提交"])
     body.extend(["", "## 安装", "", "| 文件名 | 系统 / 设备 |", "| --- | --- |"])
     body.extend(f"| {filename} | {os_name} |" for _, filename, os_name in rows)
