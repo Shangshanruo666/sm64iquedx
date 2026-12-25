@@ -64,7 +64,6 @@
 ```bash
 git clone https://github.com/toad114514/sm64iquedx && cd sm64iquedx
 sh install.sh
-# 根据你的需要脚本会补全依赖，克隆上游，然后打补丁编译，最后出包
 ```
 
 默认进入可交互终端询问需求，也可加入参数来快速编译
@@ -124,8 +123,7 @@ sh src/pc/sm64iquedx/tools/package.sh -f deb    # 只要 .deb
 
 可 fork 后使用用 GitHub Actions 自己编译，已添加几个有意思的开关可构建不同变体
 
-或到上善若的汉化群 <https://qm.qq.com/q/twjhRVjgWs> 获取成品，同时那里也有热心的管理员和一群沙雕的sm64网友会帮助你解决问题  
-*（为控制国内马里奥圈小鬼数量不会在本仓库发布 Releases）*。
+如有各种疑问或者想合作，可以来上善若的汉化群 <https://qm.qq.com/q/twjhRVjgWs> ，同时那里也有热心的管理员和一群沙雕的sm64网友会帮助你解决问题  
 
 ## 提交 Issue
 
