@@ -53,6 +53,8 @@ OS_BY_ARTIFACT = {
     "sm64iquedx-windows-x86_64-portable": "PC Windows ZIP",
     "sm64iquedx-macos-aarch64-dmg": "新款 MacBook Apple Silicon (DMG)",
     "sm64iquedx-macos-aarch64-app": "新款 MacBook Apple Silicon (.app)",
+    "sm64iquedx-macos-arm64-dmg": "新款 MacBook Apple Silicon (DMG)",
+    "sm64iquedx-macos-arm64-app": "新款 MacBook Apple Silicon (.app)",
     "sm64iquedx-macos-x86_64-dmg": "老款 Macbook Intel (DMG)",
     "sm64iquedx-macos-x86_64-app": "老款 Macbook Intel (.app)",
     "sm64iquedx-android-apk": "手机端 Android",
@@ -104,6 +106,9 @@ def asset_name(artifact: str, filename: str, version: str) -> str:
                 break
         else:
             system_arch = "android-arm64"
+
+    # build-total 的 macOS artifact 用 arm64，其它平台用 aarch64；统一成 aarch64
+    system_arch = system_arch.replace("-arm64", "-aarch64")
 
     return f"sm64iquedx-{version}-{system_arch}{ext}"
 
@@ -165,6 +170,10 @@ def changelog(base: str) -> tuple[list[str], list[str]]:
 def os_for(artifact: str) -> str:
     if artifact in OS_BY_ARTIFACT:
         return OS_BY_ARTIFACT[artifact]
+    # arm64 / aarch64 是同一架构的两种写法
+    alias = artifact.replace("-arm64-", "-aarch64-")
+    if alias in OS_BY_ARTIFACT:
+        return OS_BY_ARTIFACT[alias]
     # 未登记的新 artifact：按名称里能识别到的段兜底，不静默丢行
     parts = artifact.removeprefix("sm64iquedx-").split("-")
     known = {"linux", "windows", "macos", "android", "x86_64", "aarch64", "arm64"}
@@ -225,7 +234,7 @@ def main() -> int:
     body = ["## Changelog", ""]
     entries = feats + fixes
     body.extend(entries if entries else ["- 本次范围没有 feat / fix 提交"])
-    body.extend(["", "## 安装", "", "| 文件名 | 系统 / 设备 |", "| --- | --- |"])
+    body.extend(["", "## 安装包", "", "根据你当前的系统和架构选择合适的安装包", "", "| 文件名 | 系统 / 设备 |", "| --- | --- |"])
     body.extend(f"| {filename} | {os_name} |" for _, filename, os_name in rows)
     body.extend(["", f"Full Changelog: {compare}", ""])
     text = "\n".join(body)
