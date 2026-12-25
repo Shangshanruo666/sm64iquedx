@@ -86,7 +86,7 @@ wt_cancel() {
         printf '\n已取消。\n' >&2
         exit 130
     fi
-    die "whiptail 失败（退出码 $rc）"
+    die "whiptail 失败（退出码 ${rc}）"
 }
 
 wt_list() {

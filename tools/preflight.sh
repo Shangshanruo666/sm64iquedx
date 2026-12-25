@@ -16,7 +16,7 @@
 #       否则路径写错/补丁被静默跳过也会绿。
 #
 #  用法：
-#    sh tools/preflight.sh                        # 默认 orig,cn,android-cn
+#    sh tools/preflight.sh                        # 默认 orig,cn,android,android-cn
 #    sh tools/preflight.sh --targets cn           # 只验一个
 #    sh tools/preflight.sh --tree /path/to/tree   # 改验一棵现成的树（跳过 clone）
 #    sh tools/preflight.sh --keep                 # 保留克隆出来的树，便于排错
@@ -40,7 +40,7 @@ usage() {
 }
 
 # ── 参数 ────────────────────────────────────────────────────────────────────
-TARGETS="orig,cn,android-cn"
+TARGETS="orig,cn,android,android-cn"
 KEEP=0
 TREE=""
 

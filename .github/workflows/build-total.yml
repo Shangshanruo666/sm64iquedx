@@ -69,6 +69,10 @@ on:
         description: 'macOS 打包（dmg + .app 的 zip）'
         type: boolean
         default: true
+      skip_preflight:
+        description: '跳过补丁兼容性预检（仅用于明知上游漂移仍要出包）'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**']
@@ -92,9 +96,18 @@ env:
   IQDX_PKG_MACOS: ${{ github.event.inputs.package_macos || 'true' }}
 
 jobs:
+  # 先验补丁兼容性：不通过就不启动任何编译 job，省掉五个平台的无效构建。
+  # preflight 只在补丁/上游基线变化时跑，可用 workflow_dispatch 的
+  # skip_preflight 显式跳过（比如明知上游漂移仍要出包）。
+  preflight:
+    name: 补丁兼容性
+    uses: ./.github/workflows/preflight.yml
+    if: github.event.inputs.skip_preflight != 'true'
+
   # ── Linux x86_64 ────────────────────────────────────────────────────────────
   build-linux:
     name: Linux x86_64
+    needs: preflight
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
@@ -277,6 +290,7 @@ jobs:
   # ── Linux aarch64 ───────────────────────────────────────────────────────────
   build-linux-arm:
     name: Linux aarch64
+    needs: preflight
     # GitHub 的 arm64 标准 runner（公开仓库免费）。用 22.04 是为了和 x86_64 那个
     # job 的编译器版本一致，少一个「24.04 的 gcc 报新警告」的变量。
     runs-on: ubuntu-22.04-arm
@@ -454,6 +468,7 @@ jobs:
   # ── Windows x86_64 ──────────────────────────────────────────────────────────
   build-windows:
     name: Windows x86_64
+    needs: preflight
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -589,6 +604,7 @@ jobs:
     #   macos-15-intel → x86_64（brew 前缀 /usr/local）
     # macos-13 已于 2025-12-04 下线；macos-15-intel 是 GitHub 最后一个 Intel 镜像。
     name: macOS ${{ matrix.arch }}
+    needs: preflight
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -764,6 +780,7 @@ jobs:
   # ── Android ─────────────────────────────────────────────────────────────────
   build-android:
     name: Android
+    needs: preflight
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:

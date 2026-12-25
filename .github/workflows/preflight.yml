@@ -3,16 +3,17 @@ name: Patch preflight
 # 补丁预检：不编译，只把 patches/ 装到 upstream.txt 钉住的那个 commit 上，
 # 逐条 `git apply --check`。
 #
-# 为什么单独一条流水线而不是塞进 Build：
-#   · 它不产出任何东西，几十秒到几分钟就完，塞进 Build 只是白等五个平台；
-#   · 它真正的用途是「上游动了」的哨兵 —— 每周跑一次，上游一漂移就红，
-#     在有人发版之前先把问题暴露出来；
-#   · 改补丁/改 tools/patch.sh 时也立刻跑一次，比等五个平台的编译快得多。
+# 独立成一条可复用流水线，两处使用：
+#   · 定时任务 / 改补丁时单独跑，当「上游动了」的哨兵，几十秒到几分钟就红；
+#   · build-total.yml 通过 workflow_call 在编译前调用，补丁兼容性不过就不开构建。
 #
 # 四个目标：原版 CoopDX、汉化版、Android 原版、Android 汉化版。
 # 都是 depth=1 浅取，不拉历史。
+#
+# 也可被 build-total.yml 通过 workflow_call 调用：补丁兼容性不过就不开始构建。
 on:
   workflow_dispatch:
+  workflow_call:
   schedule:
     - cron: '0 3 * * 1'      # 每周一 03:00 UTC
   push:
@@ -57,13 +58,26 @@ jobs:
         run: python3 tools/check_patch_integrity.py
 
       - name: 预检（四个上游目标）
-        run: sh tools/preflight.sh
+        # --keep：失败时不能让 preflight.sh 的 EXIT trap 把 logs/ 删掉，
+        # 否则下面 upload-artifact 会报「No files were found with the provided path」。
+        run: sh tools/preflight.sh --keep
 
       - name: 失败时保留日志
+        if: failure()
+        run: |
+          # 静态检查或参数校验就失败时 logs/ 可能还没建出来，补一份说明，
+          # 保证 upload-artifact 至少有一个文件可传，不再刷空路径警告。
+          logdir=.preflight/sm64iquedx-preflight/logs
+          mkdir -p "$logdir"
+          if [ -z "$(ls -A "$logdir" 2>/dev/null)" ]; then
+            printf '%s\n' '预检在生成目标日志前已失败，请查看本步骤之前的输出。' > "$logdir/workflow-failure.log"
+          fi
+
+      - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: preflight-logs
-          path: .preflight/sm64iquedx-preflight/logs/*.log
-          if-no-files-found: ignore
+          path: .preflight/sm64iquedx-preflight/logs/
+          if-no-files-found: warn
           retention-days: 7
