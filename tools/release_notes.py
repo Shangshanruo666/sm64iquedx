@@ -28,15 +28,15 @@ from pathlib import Path
 PREFIX = re.compile(r"^(feat|fix)(?::\s*|\s+)", re.IGNORECASE)
 
 OS_BY_ARTIFACT = {
-    "sm64iquedx-linux-x86_64-deb": "Linux x86_64 (Debian / Ubuntu / Mint)",
-    "sm64iquedx-linux-x86_64-rpm": "Linux x86_64 (Fedora / RHEL / openSUSE)",
-    "sm64iquedx-linux-x86_64-arch": "Linux x86_64 (Arch Linux)",
-    "sm64iquedx-linux-x86_64-portable": "Linux x86_64 便携版",
-    "sm64iquedx-linux-aarch64-deb": "Linux ARM64 (Debian / Ubuntu / Mint)",
-    "sm64iquedx-linux-aarch64-arch": "Linux ARM64 (Arch Linux)",
-    "sm64iquedx-linux-aarch64-portable": "Linux ARM64 便携版",
-    "sm64iquedx-windows-x86_64-setup": "Windows x86_64 安装向导",
-    "sm64iquedx-windows-x86_64-portable": "Windows x86_64 便携版",
+    "sm64iquedx-linux-x86_64-deb": "Debian / Ubuntu 等 Debian 系 Linux",
+    "sm64iquedx-linux-x86_64-rpm": "Fedora / RHEL / openSUSE 等红帽系 Linux",
+    "sm64iquedx-linux-x86_64-arch": "Arch / Manjaro / CachyOS 等 Arch 系 Linux",
+    "sm64iquedx-linux-x86_64-portable": "Linux ZIP",
+    "sm64iquedx-linux-aarch64-deb": "Raspbian OS Linux",
+    "sm64iquedx-linux-aarch64-arch": "Arch Linux ARM64",
+    "sm64iquedx-linux-aarch64-portable": "Linux ARM64 便携",
+    "sm64iquedx-windows-x86_64-setup": "PC Windows 安装向导",
+    "sm64iquedx-windows-x86_64-portable": "PC Windows x86_64 便携版",
     "sm64iquedx-macos-aarch64-dmg": "macOS Apple Silicon (DMG)",
     "sm64iquedx-macos-aarch64-app": "macOS Apple Silicon (.app)",
     "sm64iquedx-macos-x86_64-dmg": "macOS Intel (DMG)",
@@ -49,10 +49,27 @@ def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
+def resolve_commit(rev: str) -> str | None:
+    p = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", rev + "^{commit}"],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    return p.stdout.strip() or None
+
+
 def resolve_base(tag: str, from_tag: str) -> str:
     if from_tag:
-        git("rev-parse", "--verify", from_tag + "^{commit}")
-        return from_tag
+        base = resolve_commit(from_tag)
+        if base:
+            return base
+        # 常见于本地有这个 tag 但没推到远端、Action 的 checkout 里自然找不到它：
+        # 别让整条发布流程崩在这里，退回自动起点并明确打出警告。
+        print(
+            f"[警告] 起点 {from_tag!r} 在当前 checkout 中不存在，改用自动起点",
+            file=sys.stderr,
+        )
     tags = git("tag", "--list", "--sort=-creatordate").splitlines()
     for candidate in tags:
         if candidate == tag:
@@ -120,7 +137,7 @@ def main() -> int:
 
     body = ["## Changelog", ""]
     body.extend(entries if entries else ["- 本次范围没有 feat / fix 提交"])
-    body.extend(["", "## 安装", "", "| 文件名 | 适用系统 |", "| --- | --- |"])
+    body.extend(["", "## 安装", "", "| 文件名 | 系统 / 设备 |", "| --- | --- |"])
     body.extend(f"| {filename} | {os_name} |" for _, filename, os_name in rows)
     body.extend(["", f"Full Changelog: {compare}", ""])
     text = "\n".join(body)
