@@ -868,10 +868,13 @@ jobs:
       - name: 汇总产物
         working-directory: sm64coopdx
         run: |
-          apk=$(ls -1 ./dist/*.apk 2>/dev/null | head -n 1 || true)
-          if [ -n "$apk" ]; then
-            echo "IQDX_FILE_APK=sm64coopdx/$(basename "$apk")" >> "$GITHUB_ENV"
-            echo "  apk → $apk"
+          # package.sh --apk 把 APK 收到 dist/（其它平台的成品脚本则直接放源码树根），
+          # 所以这里必须带 dist/，否则 upload-artifact 按 sm64coopdx/<文件名> 找不到文件。
+          set -- ./dist/*.apk
+          if [ "$#" -gt 0 ] && [ -f "$1" ]; then
+            echo "IQDX_FILE_APK=sm64coopdx/dist/$(basename "$1")" >> "$GITHUB_ENV"
+            echo "  apk → $1"
+            [ "$#" -le 1 ] || echo "::warning::APK 产出 $# 份，只上传第一份：$1"
           else
             echo "::warning::没有产出 APK，跳过上传"
           fi
