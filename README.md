@@ -2,7 +2,7 @@
 
 <div align="center">
 
-# sm64-iQueDeluxe
+# sm64iQueDX
 
 **适用于 Super Mario 64 Co-op Deluxe 的《神游马力欧64》ROM 汉化资源兼容模块**
 
@@ -71,20 +71,20 @@ sh install.sh
 ```bash
 sh install.sh -y                             # 桌面 + 汉化上游 + 编译
 sh install.sh -a -y                          # Android
-sh install.sh -d -y -p auto                  # 添加 djui_modern，并按本机自动出包
+sh install.sh -d -y -p auto                  # 添加 djui_modern，并按系统自动出包
 sh install.sh --dir ~/sm64coopdx --no-build  # 向已有源码树装模块和补丁
-sh install.sh --dry-run                      # 只打印计划 + 验补丁，不写盘
+sh install.sh --dry-run                      # 打印计划 + 验补丁
 
 sh install.sh --help                         # 更多参数欢迎 help 查询 eee
 ```
 
-## Whiptail TUI
+### Whiptail TUI 前端
 
 ```bash
-sh install-whiptail.sh   # 它只用 whiptail 收集选项，实际对接 install.sh
+sh install-whiptail.sh   # 只用 whiptail 收集选项，实际对接 install.sh
 ```
 
-## 从 Arch User Repo 构建（目前不可用）
+### 从 Arch User Repo 构建（目前不可用）
 
 **（对不起最近AUR还是不给开放注册加上作者没账户所以不可用，我目前也没打算向 aur-general 提交发布请求）** *那你写这个干什么用（大嘘）*
 ```bash
@@ -93,7 +93,7 @@ yay -S sm64iquedx-git
 
 仅适用于 Arch 系 Linux（Arch/Manjaro/CachyOS），默认构建 **汉化上游+djui_modern+UI Patch** 的变体  
 
-## 从已有源码树编译
+### 从已有源码树编译
 
 也可以自己准备源码树，只叠补丁（重复执行安全）：
 
@@ -102,7 +102,7 @@ git clone https://github.com/Shangshanruo666/sm64coopdx-Chinese --depth 1
 cd sm64coopdx-Chinese
 git clone https://github.com/toad114514/sm64iquedx --depth 1 src/pc/sm64iquedx
 
-sh src/pc/sm64iquedx/tools/patch.sh --root .   # 打补丁
+sh src/pc/sm64iquedx/tools/patch.sh --root .   # 仅打补丁
 make -j"$(nproc)"                              # 编译
 ```
 
@@ -119,19 +119,15 @@ sh src/pc/sm64iquedx/tools/package.sh -f deb    # 只要 .deb
 
 成品在源码树根的 `dist/`。缺工具只会警告跳过，不会中断。
 
-## 其他途径
-
-可 fork 后使用用 GitHub Actions 自己编译，已添加几个有意思的开关可构建不同变体
-
-如有各种疑问或者想合作，可以来上善若的汉化群 <https://qm.qq.com/q/twjhRVjgWs> ，同时那里也有热心的管理员和一群沙雕的sm64网友会帮助你解决问题  
-
 ## 提交 Issue
 
 请使用 Github 的模板表单！否则任何 Bug Issue 一律忽略！
 
+如有各种疑问或者想合作，可以来上善若的汉化群 <https://qm.qq.com/q/twjhRVjgWs> 找我，同时那里也有热心的管理员和一群沙雕的网友会帮助你解决问题  
+
 ## 声明
 
-本仓库使用 MIT License 协议开源  
+本仓库使用 `MIT License` 协议开源  
 `platform/windows/ChineseSimplified.isl` 来自 [kira-96/Inno-Setup-Chinese-Simplified-Translation](https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation) 使用 `MIT License` 许可证开源  
 所有出现《神游马力欧 64》的资源、纹理、文本，版权归任天堂、神游所有，不在本仓库许可范围内，仅作研究与个人用途。
 
@@ -140,14 +136,10 @@ sh src/pc/sm64iquedx/tools/package.sh -f deb    # 只要 .deb
 本仓库只存「改动」不存上游全量源码：
 
 - `src/` —— 模块自身的 C/C++ 源码，安装后落在上游的 `src/pc/sm64iquedx/src/`
-- `patches/` —— 补丁与已应用标记，按平台分成桌面 / Android / djui_modern 三套
-- `install.sh` —— 一键安装器：问需求、补依赖、克隆上游、放模块，再按需调 `patch.sh` 与 `package.sh`
-- `tools/` —— 补丁生成、语言表生成、预检（`preflight.sh`）、补丁应用（`patch.sh`）与打包入口（`package.sh`）
-- `platform/` —— 各平台打包脚本
+- `patches/` —— 补丁与其已应用标记，分成桌面 / Android / djui_modern 三套
+- `install.sh` —— 一键安装工具
+- `tools/` —— 各种小工具合集（脚本预检/Releases/语言表等）
+- `platform/` —— 各平台打包资源与其脚本
 - `upstream.txt` —— 补丁基线与发布版本
 
-只想手动叠补丁、不编译时，把模块放进 `src/pc/sm64iquedx` 后跑  
-`sh tools/patch.sh --root <上游目录>`，重复执行安全。
-
-细节见 [patches/README.md](patches/README.md) 与 [docs/LAYOUT.md](docs/LAYOUT.md)。  
-文档均提供中英双语：本页（[English](README.en.md)）、[patches/README](patches/README.en.md)、[docs/LAYOUT](docs/LAYOUT.en.md)。两份内容必须同步改。
+项目细节见 [patches/README.md](patches/README.md) 与 [docs/LAYOUT.md](docs/LAYOUT.md)。  

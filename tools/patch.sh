@@ -114,19 +114,19 @@ MARKERS="$PATCH_DIR/markers.txt"
 
 say "== sm64iquedx 补丁应用器 =="
 say ""
-say "目标源码树: $ROOT"
+say "目标: $ROOT"
 say "模块目录:   $MODULE_DIR"
 
 if [ "$TARGET" = "android" ]; then
     IS_ANDROID=1
     say "分支类型: Android（使用 *.android.patch 变体）"
     [ -f "$ROOT/Android.mk" ] ||
-        warn "$ROOT 下没有 Android.mk；请确认目标是 Android 分支"
+        warn "$ROOT 下没有 Android.mk，可能此目标不是 Android 分支"
 else
     IS_ANDROID=0
     say "分支类型: 桌面（Windows / macOS / Linux）"
     if [ -f "$ROOT/Android.mk" ]; then
-        warn "检测到 Android.mk；给 Android 树打补丁请加 --android"
+        warn "检测到 Android.mk，如果这是 Android 源码树，请使用 --android"
     fi
 fi
 
@@ -136,7 +136,7 @@ HAVE_PATCH=0; patch --version >/dev/null 2>&1 && HAVE_PATCH=1
 if [ "$HAVE_GIT" = "0" ] && [ "$HAVE_PATCH" = "0" ]; then
     die "系统里既没有可用的 git 也没有 patch，无法应用补丁。"
 fi
-[ "$HAVE_GIT" = "1" ] || warn "没有 git，只有 patch 兜底（上下文漂移时更容易装错位置）"
+[ "$HAVE_GIT" = "1" ] || warn "未安装 git，只有 patch，这可能导致上下文漂移时更容易装错位置"
 
 # 应用/回退一个补丁；返回 0=已改动 1=失败
 #
@@ -221,7 +221,7 @@ for p in "$PATCH_DIR"/[0-9][0-9]-*.patch; do
     elif [ "$USE_DJUI_MODERN" = "1" ]; then
         stem=${name%.patch}
         if [ -f "$PATCH_DIR/$stem.djui_modern.patch" ]; then
-            info "${name}：由 djui_modern 变体替代，跳过"; continue
+            info "[SKIP] ${name} 由 djui_modern 变体替代"; continue
         fi
     fi
 
@@ -231,10 +231,10 @@ for p in "$PATCH_DIR"/[0-9][0-9]-*.patch; do
     #   desktop 只用于桌面
     #   android 只用于 Android
     if [ "$plat" = "desktop" ] && [ "$IS_ANDROID" = "1" ]; then
-        info "${name}：桌面专用，跳过"; continue
+        info "[SKIP] ${name} 桌面专用"; continue
     fi
     if [ "$plat" = "android" ] && [ "$IS_ANDROID" = "0" ]; then
-        info "${name}：Android 专用，跳过"; continue
+        info "[SKIP] ${name} Android 专用"; continue
     fi
 
     state="unknown"
@@ -243,10 +243,10 @@ for p in "$PATCH_DIR"/[0-9][0-9]-*.patch; do
     fi
 
     if [ "$REVERT" = "0" ] && [ "$state" = "applied" ]; then
-        SKIPPED=$((SKIPPED + 1)); info "${name}：已应用，跳过"; continue
+        SKIPPED=$((SKIPPED + 1)); info "[SKIP] ${name} 已应用过一次"; continue
     fi
     if [ "$REVERT" = "1" ] && [ "$state" = "clean" ]; then
-        SKIPPED=$((SKIPPED + 1)); info "${name}：未应用，无需撤销"; continue
+        SKIPPED=$((SKIPPED + 1)); info "[SKIP] ${name} 未应用，无需撤销"; continue
     fi
 
     if apply_one "$p" "$REVERT"; then
@@ -257,7 +257,7 @@ for p in "$PATCH_DIR"/[0-9][0-9]-*.patch; do
                 if ! grep -F -q -- "$mk" "$ROOT/$tgt" 2>/dev/null; then
                     apply_one "$p" 1 >/dev/null 2>&1 || true
                     FAILED=$((FAILED + 1)); FAILED_LIST="$FAILED_LIST $name"
-                    err "${name}：应用后校验失败（标记未出现），已回滚"
+                    err "${name}：应用后校验失败，已回滚"
                     continue
                 fi
             else
@@ -277,7 +277,7 @@ for p in "$PATCH_DIR"/[0-9][0-9]-*.patch; do
 done
 
 say ""
-say "-- 结果 --"
+say "=============== Result ======================"
 info "已改动: $CHANGED   跳过: $SKIPPED   失败: $FAILED"
 
 if [ "$FAILED" != "0" ]; then
