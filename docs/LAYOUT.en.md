@@ -44,6 +44,7 @@ turns up undefined at link time.
 | `lang/` | UI text, one ini per language |
 | `patches/` | upstream hook patches plus `markers.txt`; see `patches/README.en.md` |
 | `install.sh` | one-shot installer: asks what you need, installs build dependencies, clones upstream, drops the module in, then calls `tools/patch.sh` and `tools/package.sh` |
+| `install-whiptail.sh` | whiptail TUI frontend for `install.sh`: collects options and builds the command line only |
 | `tools/` | `patch.sh` (tiered application, idempotence, revert), `make_patches.py` (patch generation, with a real `git apply` self-check), `preflight.sh` (preflights the patch set against the pins in `upstream.txt`), `make_lang_c.py` (language table), `make_dynos_tex_inc.py` (DynOS glyph override table), `check_patch_integrity.py` (static patch checks), `package.sh` (packaging entry point) |
 | `platform/` | per-platform packaging scripts, invoked by `tools/package.sh` |
 

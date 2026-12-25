@@ -90,6 +90,10 @@ sh install.sh --dir ~/sm64coopdx --no-build  # only install into an existing tre
 sh install.sh --dry-run                      # print the plan and check patches, touch nothing
 ```
 
+For a TUI menu, use `sh install-whiptail.sh`: it only collects the options with
+whiptail and delegates the actual installation to `install.sh`, accepting all
+`install.sh` flags.
+
 Or bring your own tree and only stack the patches (safe to repeat):
 
 ```bash

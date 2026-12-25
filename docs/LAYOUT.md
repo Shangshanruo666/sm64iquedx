@@ -44,6 +44,7 @@ src/pc/sm64iquedx/src/
 | `lang/` | 界面文本，每个语言一个 ini |
 | `patches/` | 上游 hook 补丁与 `markers.txt`，详见 `patches/README.md` |
 | `install.sh` | 一键安装器：问需求、补构建依赖、克隆上游、放模块，再按需调 `tools/patch.sh` 与 `tools/package.sh` |
+| `install-whiptail.sh` | `install.sh` 的 whiptail TUI 前端，只收集选项并拼命令行，不重复实现安装逻辑 |
 | `tools/` | `patch.sh`（补丁分级应用、幂等判定、回滚）、`make_patches.py`（补丁生成，含真 `git apply` 自检）、`preflight.sh`（按 `upstream.txt` 的 pin 预检补丁）、`make_lang_c.py`（语言表）、`make_dynos_tex_inc.py`（DynOS 字形覆盖表）、`check_patch_integrity.py`（补丁静态检查）、`package.sh`（打包入口） |
 | `platform/` | 各平台打包脚本，由 `tools/package.sh` 调用 |
 
