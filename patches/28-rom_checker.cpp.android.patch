@@ -1,0 +1,31 @@
+diff --git a/src/pc/rom_checker.cpp b/src/pc/rom_checker.cpp
+--- a/src/pc/rom_checker.cpp
++++ b/src/pc/rom_checker.cpp
+@@ -89,6 +89,17 @@ inline static bool scan_path_for_rom(const char *dir) {
+ }
+ 
+ extern "C" {
++// iQue (Chinese) ROM drop hook. The module at src/pc/sm64iquedx/ provides the
++// real implementation; this weak fallback lets the upstream tree keep its
++// normal US-ROM drop handling when the module is absent.
++#if defined(__GNUC__)
++__attribute__((weak))
++#endif
++bool sm64iquedx_rom_on_drop_file(const char *path) {
++    (void)path;
++    return false;
++}
++
+ void legacy_folder_handler(void) {
+     rename_tmp_folder();
+ }
+@@ -102,6 +113,9 @@ bool main_rom_handler(void) {
+ 
+ void rom_on_drop_file(const char *path) {
+     static bool hasDroppedInvalidFile = false;
++    // A genuine iQue ROM is imported by the module (or rejected there while
++    // playing); other files keep the vanilla US-ROM error behaviour.
++    if (sm64iquedx_rom_on_drop_file(path)) { return; }
+     if (strlen(path) > 0 && !is_rom_valid(path) && !hasDroppedInvalidFile) {
+         hasDroppedInvalidFile = true;
+ #ifdef TARGET_ANDROID
