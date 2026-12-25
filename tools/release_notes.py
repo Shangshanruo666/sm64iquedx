@@ -28,20 +28,20 @@ from pathlib import Path
 PREFIX = re.compile(r"^(feat|fix)(?::\s*|\s+)", re.IGNORECASE)
 
 OS_BY_ARTIFACT = {
-    "sm64iquedx-linux-x86_64-deb": "Debian / Ubuntu 等 Debian 系 Linux",
-    "sm64iquedx-linux-x86_64-rpm": "Fedora / RHEL / openSUSE 等红帽系 Linux",
-    "sm64iquedx-linux-x86_64-arch": "Arch / Manjaro / CachyOS 等 Arch 系 Linux",
-    "sm64iquedx-linux-x86_64-portable": "Linux ZIP",
-    "sm64iquedx-linux-aarch64-deb": "Raspbian OS Linux",
-    "sm64iquedx-linux-aarch64-arch": "Arch Linux ARM64",
-    "sm64iquedx-linux-aarch64-portable": "Linux ARM64 便携",
+    "sm64iquedx-linux-x86_64-deb": "PC Debian 系 Linux",
+    "sm64iquedx-linux-x86_64-rpm": "PC 红帽系 Linux",
+    "sm64iquedx-linux-x86_64-arch": "PC Arch 系 Linux",
+    "sm64iquedx-linux-x86_64-portable": "PC Linux ZIP",
+    "sm64iquedx-linux-aarch64-deb": "嵌入型 RaspbianOS Linux",
+    "sm64iquedx-linux-aarch64-arch": "嵌入型 Arch Linux ARM64",
+    "sm64iquedx-linux-aarch64-portable": "嵌入型 Linxu ZIP",
     "sm64iquedx-windows-x86_64-setup": "PC Windows 安装向导",
-    "sm64iquedx-windows-x86_64-portable": "PC Windows x86_64 便携版",
-    "sm64iquedx-macos-aarch64-dmg": "macOS Apple Silicon (DMG)",
-    "sm64iquedx-macos-aarch64-app": "macOS Apple Silicon (.app)",
-    "sm64iquedx-macos-x86_64-dmg": "macOS Intel (DMG)",
-    "sm64iquedx-macos-x86_64-app": "macOS Intel (.app)",
-    "sm64iquedx-android-apk": "Android",
+    "sm64iquedx-windows-x86_64-portable": "PC Windows ZIP",
+    "sm64iquedx-macos-aarch64-dmg": "新款 MacBook Apple Silicon (DMG)",
+    "sm64iquedx-macos-aarch64-app": "新款 MacBook Apple Silicon (.app)",
+    "sm64iquedx-macos-x86_64-dmg": "老款 Macbook Intel (DMG)",
+    "sm64iquedx-macos-x86_64-app": "老款 Macbook Intel (.app)",
+    "sm64iquedx-android-apk": "手机端 Android",
 }
 
 
