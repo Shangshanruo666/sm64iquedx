@@ -31,7 +31,7 @@ u32 sm64iquedx_djui_modern_font_cp_for_code(u16 code);
 // 成功返回连字字形码，*consumedBytes 为消耗的字节数；未匹配返回 0。
 u16 sm64iquedx_djui_modern_font_ligature(const char* text, s32* consumedBytes);
 
-// 字形码占用的字格数：连字为被替换的码点数，普通字形为 1。
+// 字形码占用的全角字格数（按字形 advance 四舍五入，至少 1 格）。
 u8 sm64iquedx_djui_modern_font_code_cells(u16 code);
 
 // 在当前光标矩阵下绘制一个字格（菜单/对话框路径）。
